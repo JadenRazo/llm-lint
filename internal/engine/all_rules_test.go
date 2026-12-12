@@ -19,7 +19,7 @@ import (
 )
 
 // TestEngine_E2E_EveryRule exhaustively exercises every registered rule
-// (LLM001..LLM015) against a fixture that contains exactly the artifact
+// (LLM001..LLM016) against a fixture that contains exactly the artifact
 // each rule is supposed to detect, plus near-miss negatives that must NOT
 // trigger. This is the load-bearing regression gate: a new rule that
 // silently regresses (e.g. a glob that no longer matches) shows up here
@@ -93,7 +93,7 @@ func TestEngine_E2E_EveryRule(t *testing.T) {
 	}
 
 	// Init git and craft commits that exercise the trailer/message rules
-	// (LLM003, LLM004, LLM012).
+	// (LLM003, LLM004, LLM012, LLM016).
 	repo, err := git.PlainInit(root, false)
 	if err != nil {
 		t.Fatal(err)
@@ -143,6 +143,17 @@ func TestEngine_E2E_EveryRule(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Commit 4: LLM016 (Claude session link)
+	stage("marker.txt", "4\n")
+	if _, err := wt.Commit(
+		"feat: linked\n\nClaude-Session: https://claude.ai/code/session_01ABC\n",
+		&git.CommitOptions{
+			Author: &object.Signature{Name: "Carol", Email: "carol@example.com", When: time.Now().Add(3 * time.Second)},
+		},
+	); err != nil {
+		t.Fatal(err)
+	}
+
 	cfg, err := config.Load(".llmlint.yaml", root)
 	if err != nil {
 		t.Fatal(err)
@@ -163,6 +174,7 @@ func TestEngine_E2E_EveryRule(t *testing.T) {
 		"LLM001", "LLM002", "LLM003", "LLM004", "LLM005",
 		"LLM006", "LLM007", "LLM008", "LLM009", "LLM010",
 		"LLM011", "LLM012", "LLM013", "LLM014", "LLM015",
+		"LLM016",
 	} {
 		if got[id] == 0 {
 			ids := make([]string, 0, len(got))

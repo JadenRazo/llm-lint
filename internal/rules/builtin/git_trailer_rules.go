@@ -39,6 +39,34 @@ To clean history, reword the offending commits with an interactive rebase
 	})
 
 	rules.Register(rules.Rule{
+		ID:       "LLM016",
+		Title:    "Claude-Session trailer",
+		Severity: rules.SevError,
+		Category: rules.CatClaude,
+		Kind:     rules.KindGitTrailer,
+		TrailerPatterns: []string{
+			// Require a claude.ai URL and nothing after it: prose that starts
+			// with "Claude-Session:" is not the tool-generated trailer.
+			`(?i)^claude-session:\s*https?://claude\.ai/\S+\s*$`,
+		},
+		AutoFix:     rules.AutoFix{AmendLatestCommit: true},
+		Description: "Commit trailer linking to the Claude Code session that produced the commit. It publishes a private session URL in permanent history, and is added separately from the co-author trailer.",
+		Remediation: `To prevent this on future commits, turn off session links in your Claude Code
+settings. This is a separate switch from the co-author trailer:
+
+    # ~/.claude/settings.json
+    {
+      "attribution": { "sessionUrl": false }
+    }
+
+To clean existing commits, preview and then rewrite the scanned history. --fix
+applies every enabled rule's fix, so check the preview before running it:
+
+    llm-lint scan --fix-preview --fix-git-history scanned
+    llm-lint scan --fix --fix-git-history scanned`,
+	})
+
+	rules.Register(rules.Rule{
 		ID:       "LLM004",
 		Title:    "Claude attribution in commit message",
 		Severity: rules.SevWarning,

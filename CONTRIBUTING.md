@@ -100,6 +100,10 @@ publishes the GitHub release and the `ghcr.io` image, then publishes seven npm
 packages: one per platform, plus the `@jadenrazo/llm-lint` parent that resolves
 the right binary through `optionalDependencies`.
 
+The release commit also sets the CLI version in `.github/workflows/scan.yml`.
+Other repositories pin that file by commit, so a stale version there ships the
+previous scanner to them.
+
 ### Publish authentication
 
 `npm/scripts/check-npm-auth.mjs` checks auth configuration before release side

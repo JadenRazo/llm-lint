@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
+### Added
+
+- Rule `LLM016` (error): `Claude-Session: https://claude.ai/...` commit
+  trailers, which Claude Code cloud and Remote Control sessions add separately
+  from the co-author trailer. `--fix` can remove them.
+- Reusable workflow `.github/workflows/scan.yml`, so other repositories can run
+  a pinned scan with one `uses:` line.
+
+### Fixed
+
+- Files that git tracks are now scanned even when `.gitignore` matches them.
+  They used to be skipped, so a `CLAUDE.md` committed before its ignore entry
+  was added passed the scan. Untracked ignored files are still skipped.
+- The commit limit now counts newest commits first across all parents. On a
+  merge commit, including the one CI checks out for a pull request, it could be
+  spent on old base history, so incoming commits passed unread in repositories
+  with more than 1000 commits.
+- `--since <ref>` now scans exactly the commits not reachable from `<ref>`, like
+  `git log <ref>..HEAD`. After merging the base branch it could stop early or
+  walk unrelated history.
+- Shallow clones: the commits that are present are now scanned. The scan used to
+  give up with `object not found` at the edge of the clone. `--fix` leaves the
+  oldest available commit alone, because rewriting it would drop its history.
+- `scan.git_history_depth: 0` now scans full history as documented; it was
+  silently replaced with the default of 1000. Negative values are rejected.
+
+### Security
+
+- Build with Go 1.26.12 and `golang.org/x/net` v0.64.0, which fix three
+  vulnerabilities `govulncheck` reports as reachable: GO-2026-7049,
+  GO-2026-7051 and GO-2026-7052 (`net/http`).
+
+The fixes and the new rule can surface findings in repositories that passed on
+0.4.x. Use `llm-lint baseline create` to accept existing ones. With more than
+1000 commits, the default limit now selects a different set, so entries in an
+existing baseline can be reported as stale; set `git_history_depth: 0` before
+pruning it.
+
 ## [0.4.1] - 2026-08-16
 
 > v0.4.0 was released on GitHub but never reached npm: the publish failed on an

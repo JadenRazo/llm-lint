@@ -3,6 +3,7 @@ package fixer
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -38,6 +39,9 @@ type Summary struct {
 	GitignoreAdded     int
 	IndexEntriesFixed  int
 	Unfixable          int
+	// ShallowSkipped counts commit findings left alone (also in Unfixable)
+	// because the commit sits at the edge of a shallow clone.
+	ShallowSkipped int
 }
 
 func (s Summary) Empty() bool {
@@ -97,6 +101,14 @@ func ApplyWithOptions(ctx context.Context, root string, fs []findings.Finding, a
 		default:
 			summary.Unfixable++
 		}
+	}
+
+	if mode != GitHistoryNone {
+		summary.ShallowSkipped, err = dropShallowBoundary(ctx, absRoot, commitTargets)
+		if err != nil {
+			return summary, err
+		}
+		summary.Unfixable += summary.ShallowSkipped
 	}
 
 	commitMessages, commitLinesRemoved, unfixable, err := fixCommitMessages(ctx, absRoot, commitTargets, mode, opts.Preview)
@@ -167,6 +179,39 @@ func removeContentLines(root string, targets map[string]map[int][]rules.Rule, pr
 		}
 	}
 	return changedFiles, removedLines, nil
+}
+
+// dropShallowBoundary removes targets at the edge of a shallow clone and returns
+// how many findings that drops. Git reports those commits as having no parents,
+// so a rewritten copy would cut the branch off from all earlier history.
+func dropShallowBoundary(ctx context.Context, root string, targets map[string][]rules.Rule) (int, error) {
+	if len(targets) == 0 {
+		return 0, nil
+	}
+	if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
+		return 0, nil
+	}
+	out, err := gitOutput(ctx, root, "rev-parse", "--git-path", "shallow")
+	if err != nil {
+		return 0, fmt.Errorf("locate shallow file: %w", err)
+	}
+	path := strings.TrimRight(out, "\r\n")
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(root, path)
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	dropped := 0
+	for _, sha := range strings.Fields(string(data)) {
+		dropped += len(targets[sha])
+		delete(targets, sha)
+	}
+	return dropped, nil
 }
 
 func fixCommitMessages(ctx context.Context, root string, targets map[string][]rules.Rule, mode GitHistoryMode, preview bool) (int, int, int, error) {

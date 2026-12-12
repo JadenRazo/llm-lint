@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 
 	"github.com/JadenRazo/llm-lint/internal/gitscan"
@@ -126,6 +127,39 @@ func TestGitScan_HumanNamedClaude_NotFlagged(t *testing.T) {
 	}
 }
 
+func TestGitScan_ClaudeSessionTrailer(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  string
+		want bool
+	}{
+		{"session trailer", "feat: thing\n\nBody.\n\nClaude-Session: https://claude.ai/code/session_01ABC\n", true},
+		{"alongside other trailers", "feat: thing\n\nSigned-off-by: Eve <eve@example.com>\nclaude-session: https://claude.ai/code/session_01ABC\n", true},
+		{"hand-written line without the URL", "docs: notes\n\nClaude-Session: planning notes from Tuesday\n", false},
+		{"URL discussed in prose", "docs: explain\n\nThe bot adds Claude-Session: https://claude.ai/code/x to commits.\n\nSigned-off-by: Eve <eve@example.com>\n", false},
+		{"prose that continues after the URL", "docs: explain\n\nClaude-Session: https://claude.ai/code/ID which links back to the run.\n", false},
+		{"other session trailer", "feat: thing\n\nDebug-Session: https://example.com/claude.ai/1\n", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := makeRepo(t, []commit{{msg: tc.msg, fileContent: "s", author: "Alice", email: "alice@corp.example"}})
+			res, err := mustNewScanner(t, &testCfg{depth: 100}).Scan(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := false
+			for _, m := range res.Matches {
+				if m.Rule.ID == "LLM016" {
+					got = true
+				}
+			}
+			if got != tc.want {
+				t.Errorf("LLM016 fired = %v, want %v for message:\n%s", got, tc.want, tc.msg)
+			}
+		})
+	}
+}
+
 func TestGitScan_DetectsClaudeMessageFooter(t *testing.T) {
 	root := makeRepo(t, []commit{
 		{
@@ -199,6 +233,116 @@ func TestGitScan_NotARepo_ReturnsErr(t *testing.T) {
 	if err == nil {
 		t.Errorf("expected error scanning non-git dir")
 	}
+}
+
+func TestGitScan_DepthZeroScansFullHistory(t *testing.T) {
+	var commits []commit
+	for i := 0; i < 5; i++ {
+		commits = append(commits, commit{msg: "c\n", fileContent: string(rune('a' + i)), author: "Eve", email: "eve@corp.example"})
+	}
+	res, err := mustNewScanner(t, &testCfg{depth: 0}).Scan(makeRepo(t, commits))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.CommitsScanned != len(commits) {
+		t.Errorf("depth=0 should scan all %d commits; got %d", len(commits), res.CommitsScanned)
+	}
+}
+
+const sessionTrailer = "feat: incoming\n\nClaude-Session: https://claude.ai/code/session_01ABC\n"
+
+// graphRepo builds commit graphs with explicit parents and committer times.
+func graphRepo(t *testing.T) (root string, commitAt func(minute int, msg string, parents ...plumbing.Hash) plumbing.Hash) {
+	t.Helper()
+	root = testutil.InitRepo(t)
+	repo, err := git.PlainOpen(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wt, err := repo.Worktree()
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	return root, func(minute int, msg string, parents ...plumbing.Hash) plumbing.Hash {
+		t.Helper()
+		sig := &object.Signature{Name: "Eve", Email: "eve@corp.example", When: start.Add(time.Duration(minute) * time.Minute)}
+		h, err := wt.Commit(msg, &git.CommitOptions{Author: sig, Committer: sig, Parents: parents, AllowEmptyCommits: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+}
+
+func assertOnlyTrailerCommit(t *testing.T, root string, cfg *testCfg, want plumbing.Hash, wantScanned int) {
+	t.Helper()
+	res, err := mustNewScanner(t, cfg).Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.CommitsScanned != wantScanned {
+		t.Errorf("scanned %d commits, want %d", res.CommitsScanned, wantScanned)
+	}
+	var got []string
+	for _, m := range res.Matches {
+		if m.Rule.ID == "LLM016" {
+			got = append(got, m.CommitSHA)
+		}
+	}
+	if len(got) != 1 || got[0] != want.String() {
+		t.Errorf("LLM016 commits = %v, want [%s]", got, want)
+	}
+}
+
+// CI checks out a pull request as a merge commit: first parent = base branch,
+// second parent = the incoming commits. A base longer than the depth limit must
+// not hide them.
+func TestGitScan_DepthLimitStillReachesMergedBranch(t *testing.T) {
+	root, commitAt := graphRepo(t)
+	fork := commitAt(0, "chore: root\n")
+	base := fork
+	for i := 1; i <= 20; i++ {
+		base = commitAt(i, "chore: base work\n", base)
+	}
+	bad := commitAt(30, sessionTrailer, fork)
+	commitAt(31, "Merge pull request\n", base, bad)
+
+	assertOnlyTrailerCommit(t, root, &testCfg{depth: 5}, bad, 5)
+}
+
+// --since means "not reachable from that ref". The base tip can be newer than
+// the branch's own commits, so reaching it must not end the walk.
+func TestGitScan_SinceKeepsOlderBranchCommitsAfterMergingBase(t *testing.T) {
+	root, commitAt := graphRepo(t)
+	fork := commitAt(0, "chore: root\n")
+	bad := commitAt(1, sessionTrailer, fork)
+	older := commitAt(2, "chore: base work\n", fork)
+	base := commitAt(10, "chore: newer base work\n", older)
+	commitAt(11, "Merge main into feature\n", bad, base)
+
+	assertOnlyTrailerCommit(t, root, &testCfg{since: base.String()}, bad, 2)
+}
+
+// The commits a shallow clone does have must be scanned even though the parents
+// of the oldest one are absent.
+func TestGitScan_ShallowCloneScansAvailableCommits(t *testing.T) {
+	root, commitAt := graphRepo(t)
+	missing := commitAt(0, "chore: root\n")
+	boundary := commitAt(1, "chore: oldest available\n", missing)
+	bad := commitAt(2, sessionTrailer, boundary)
+
+	hex := missing.String()
+	if err := os.Remove(filepath.Join(root, ".git", "objects", hex[:2], hex[2:])); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".git", "shallow"), []byte(boundary.String()+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	assertOnlyTrailerCommit(t, root, &testCfg{}, bad, 2)
+	assertOnlyTrailerCommit(t, root, &testCfg{depth: 1}, bad, 1)
+	assertOnlyTrailerCommit(t, root, &testCfg{since: boundary.String()}, bad, 1)
 }
 
 func TestGitScan_DepthLimit(t *testing.T) {

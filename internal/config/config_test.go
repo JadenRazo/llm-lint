@@ -293,12 +293,38 @@ func TestLoad_StrictValidation(t *testing.T) {
 		{"invalid fail_on", "fail_on: fatal\n"},
 		{"unsupported version", "version: 99\n"},
 		{"invalid ignore glob", "ignore:\n  - \"a[\"\n"},
+		{"negative history depth", "scan:\n  git_history_depth: -1\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := writeCfg(t, tc.yaml)
 			if _, err := config.Load(".llmlint.yaml", dir); err == nil {
 				t.Errorf("config %q should be rejected", tc.yaml)
+			}
+		})
+	}
+}
+
+func TestLoad_HistoryDepth(t *testing.T) {
+	cases := []struct {
+		name string
+		yaml string
+		want int
+	}{
+		{"explicit zero means full history", "scan:\n  git_history_depth: 0\n", 0},
+		{"explicit limit", "scan:\n  git_history_depth: 50\n", 50},
+		{"scan block without the key keeps the default", "scan:\n  git_history: true\n", 1000},
+		{"no scan block keeps the default", "version: 1\n", 1000},
+		{"empty scan block keeps the default", "scan:\n", 1000},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := config.Load(".llmlint.yaml", writeCfg(t, tc.yaml))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.HistoryDepth(); got != tc.want {
+				t.Errorf("HistoryDepth() = %d, want %d", got, tc.want)
 			}
 		})
 	}

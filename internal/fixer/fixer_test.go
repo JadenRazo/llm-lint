@@ -268,6 +268,55 @@ func TestApply_CleansScannedCommitTrailers(t *testing.T) {
 	}
 }
 
+// Git reports the oldest commit of a shallow clone as parentless. Rewriting it
+// would cut the branch off from its earlier history.
+func TestApply_LeavesShallowBoundaryCommitAlone(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	origin := t.TempDir()
+	runGit(t, origin, "init")
+	runGit(t, origin, "config", "user.email", "test@example.com")
+	runGit(t, origin, "config", "user.name", "Test")
+	runGit(t, origin, "commit", "--allow-empty", "-m", "chore: root")
+	for range 3 {
+		runGit(t, origin, "commit", "--allow-empty", "-m", "feat: demo", "-m", "Co-authored-by: Claude <noreply@anthropic.com>")
+	}
+
+	for _, tc := range []struct {
+		mode                fixer.GitHistoryMode
+		depth               string
+		cleaned, unfixable  int
+		wantHeadStillOrigin bool
+	}{
+		{fixer.GitHistoryLatest, "1", 0, 1, true},
+		{fixer.GitHistoryScanned, "1", 0, 1, true},
+		{fixer.GitHistoryScanned, "2", 1, 1, false},
+	} {
+		t.Run(string(tc.mode)+"/depth "+tc.depth, func(t *testing.T) {
+			clone := filepath.Join(t.TempDir(), "clone")
+			runGit(t, origin, "clone", "--quiet", "--depth", tc.depth, "file://"+filepath.ToSlash(origin), clone)
+			runGit(t, clone, "config", "user.email", "test@example.com")
+			runGit(t, clone, "config", "user.name", "Test")
+
+			summary, err := fixer.ApplyWithOptions(context.Background(), clone, scanWithGit(t, clone).Findings, rules.DefaultRegistry(), fixer.Options{GitHistoryMode: string(tc.mode)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if summary.CommitMessages != tc.cleaned || summary.Unfixable != tc.unfixable || summary.ShallowSkipped != 1 {
+				t.Errorf("summary = %+v, want %d cleaned, %d unfixable, 1 skipped", summary, tc.cleaned, tc.unfixable)
+			}
+			if same := runGit(t, clone, "rev-parse", "HEAD") == runGit(t, origin, "rev-parse", "HEAD"); same != tc.wantHeadStillOrigin {
+				t.Errorf("HEAD unchanged = %v, want %v", same, tc.wantHeadStillOrigin)
+			}
+			runGit(t, clone, "fetch", "--quiet", "--unshallow")
+			if n := strings.TrimSpace(runGit(t, clone, "rev-list", "--count", "HEAD")); n != "4" {
+				t.Errorf("%s commits reachable after the fix, want 4", n)
+			}
+		})
+	}
+}
+
 func TestApply_PreviewDoesNotCleanScannedCommitTrailers(t *testing.T) {
 	root := t.TempDir()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -326,12 +375,15 @@ func TestApply_GitHistoryNoneLeavesCommitFindingsUnfixable(t *testing.T) {
 	oldHead := strings.TrimSpace(runGit(t, root, "rev-parse", "HEAD"))
 
 	res := scanWithGit(t, root)
+	path := os.Getenv("PATH")
+	t.Setenv("PATH", "") // this mode must not need a git binary; the Docker image has none
 	summary, err := fixer.ApplyWithOptions(context.Background(), root, res.Findings, rules.DefaultRegistry(), fixer.Options{
 		GitHistoryMode: string(fixer.GitHistoryNone),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("PATH", path)
 	if summary.CommitMessages != 0 || summary.Unfixable != 1 {
 		t.Fatalf("summary = %+v, want commit finding left unfixable", summary)
 	}
