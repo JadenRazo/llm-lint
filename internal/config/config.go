@@ -19,9 +19,12 @@ type RuleOverride struct {
 }
 
 type ScanConfig struct {
-	Filesystem      *bool `json:"filesystem,omitempty"`
-	GitHistory      *bool `json:"git_history,omitempty"`
-	GitHistoryDepth int   `json:"git_history_depth,omitempty"`
+	Filesystem *bool `json:"filesystem,omitempty"`
+	GitHistory *bool `json:"git_history,omitempty"`
+	// GitHistoryDepth caps how many commits are scanned; 0 means full
+	// history. The default (1000) is seeded by defaultConfig, so an absent
+	// key keeps it while an explicit 0 survives parsing.
+	GitHistoryDepth int `json:"git_history_depth,omitempty"`
 }
 
 type BaselineConfig struct {
@@ -111,9 +114,6 @@ func Load(configPath, root string) (*Config, error) {
 	if cfg.FailOn == "" {
 		cfg.FailOn = rules.SevError
 	}
-	if cfg.Scan.GitHistoryDepth == 0 {
-		cfg.Scan.GitHistoryDepth = 1000
-	}
 	if cfg.Fix.GitHistory == "" {
 		cfg.Fix.GitHistory = "latest"
 	}
@@ -154,6 +154,9 @@ func (c *Config) validate(path string) error {
 	}
 	if c.FailOn != "" && !c.FailOn.Valid() {
 		return fmt.Errorf("%s: invalid fail_on %q (want error|warning|info)", path, c.FailOn)
+	}
+	if c.Scan.GitHistoryDepth < 0 {
+		return fmt.Errorf("%s: invalid scan.git_history_depth %d (want 0 for full history, or a positive limit)", path, c.Scan.GitHistoryDepth)
 	}
 	for _, pat := range c.Ignore {
 		if !doublestar.ValidatePattern(pat) {

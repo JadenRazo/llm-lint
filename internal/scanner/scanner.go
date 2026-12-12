@@ -92,6 +92,7 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 	}
 
 	gi := loadGitignoreMatcher(absRoot)
+	tracked := loadTrackedIgnored(absRoot, gi)
 
 	walkFn := func(path string, info os.FileInfo) error {
 		if info.IsDir() {
@@ -104,7 +105,7 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 			if rel != "." && s.cfg.IsIgnoredDir(relSlash) {
 				return filepath.SkipDir
 			}
-			if gi.match(relSlash, true) {
+			if gi.match(relSlash, true) && !tracked.keepDir(relSlash) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -127,7 +128,7 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 		if s.cfg.IsIgnored(rel) {
 			return nil
 		}
-		if gi.match(rel, false) {
+		if (gi.match(rel, false) || tracked.underIgnoredDir(rel)) && !tracked.hasFile(rel) {
 			return nil
 		}
 

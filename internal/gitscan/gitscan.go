@@ -128,10 +128,15 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 		}
 	}
 
-	iter, err := repo.Log(&git.LogOptions{From: head.Hash()})
+	headCommit, err := repo.CommitObject(head.Hash())
 	if err != nil {
 		return res, fmt.Errorf("log: %w", err)
 	}
+	// Newest first across all parents. Following the first parent to the end
+	// before visiting the second would let a merge commit (including the one CI
+	// checks out for a pull request) spend the depth limit on old base history
+	// without ever reaching the incoming commits.
+	iter := object.NewCommitIterCTime(headCommit, excludedCommits(ctx, repo, sinceHash), nil)
 	defer iter.Close()
 
 	depth := s.cfg.HistoryDepth()
@@ -140,9 +145,6 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 	err = iter.ForEach(func(c *object.Commit) error {
 		if err := ctx.Err(); err != nil {
 			return err
-		}
-		if sinceHash != nil && c.Hash == *sinceHash {
-			return errStopIter
 		}
 		if depth > 0 && scanned >= depth {
 			return errStopIter
@@ -163,6 +165,42 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 }
 
 var errStopIter = errors.New("stop")
+
+// excludedCommits returns the commits the walk must not visit: everything
+// reachable from since, as in `git log since..HEAD`, and the parents missing at
+// the edge of a shallow clone, which the iterator would otherwise fail to load.
+func excludedCommits(ctx context.Context, repo *git.Repository, since *plumbing.Hash) map[plumbing.Hash]bool {
+	excluded := map[plumbing.Hash]bool{}
+	if boundary, err := repo.Storer.Shallow(); err == nil {
+		for _, h := range boundary {
+			c, err := repo.CommitObject(h)
+			if err != nil {
+				continue
+			}
+			for _, p := range c.ParentHashes {
+				if repo.Storer.HasEncodedObject(p) != nil {
+					excluded[p] = true
+				}
+			}
+		}
+	}
+	if since == nil {
+		return excluded
+	}
+	pending := []plumbing.Hash{*since}
+	for len(pending) > 0 && ctx.Err() == nil { // the walk itself reports a cancelled ctx
+		h := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if excluded[h] {
+			continue
+		}
+		excluded[h] = true
+		if c, err := repo.CommitObject(h); err == nil {
+			pending = append(pending, c.ParentHashes...)
+		}
+	}
+	return excluded
+}
 
 func (s *Scanner) applyToCommit(c *object.Commit, res *Result) {
 	msg := c.Message

@@ -196,6 +196,11 @@ func runScan(cmd *cobra.Command, args []string) error {
 		if err := writeFixSummary(os.Stderr, summary, fixPreview); err != nil {
 			return err
 		}
+		if summary.ShallowSkipped > 0 {
+			if _, err := fmt.Fprintf(os.Stderr, "skipped: %d commit findings at the edge of this shallow clone; run 'git fetch --unshallow' before fixing history\n", summary.ShallowSkipped); err != nil {
+				return err
+			}
+		}
 		if summary.Unfixable > 0 {
 			if _, err := fmt.Fprintf(os.Stderr, "remaining: %d findings require manual review or history cleanup\n", summary.Unfixable); err != nil {
 				return err

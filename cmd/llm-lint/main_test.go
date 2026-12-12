@@ -92,6 +92,7 @@ func TestCLI_RulesList(t *testing.T) {
 		"LLM001", "LLM002", "LLM003", "LLM004", "LLM005",
 		"LLM006", "LLM007", "LLM008", "LLM009", "LLM010",
 		"LLM011", "LLM012", "LLM013", "LLM014", "LLM015",
+		"LLM016",
 	} {
 		if !strings.Contains(string(out), id) {
 			t.Errorf("rules list missing %s\n--- output ---\n%s", id, out)

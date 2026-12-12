@@ -13,3 +13,4 @@ LLM012  warning  generic    Co-authored-by trailer from another AI tool
 LLM013  info     generic    AI refusal/boilerplate string in source
 LLM014  info     generic    AI generation marker in comment
 LLM015  info     claude     claude-code MCP referenced in .mcp.json
+LLM016  error    claude     Claude-Session trailer
