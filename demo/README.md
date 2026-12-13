@@ -35,18 +35,18 @@ output it cannot draw in full.
 
 | Copy | Location | Shows the version | Updated by |
 | --- | --- | --- | --- |
-| Evergreen snapshot | `demo/demo.gif`, `demo/demo.mp4` on `main` | no | a reviewed pull request, using `record.sh` |
 | Release media | `demo/` on the `demo-media` branch | yes, once | `demo-media.yml`, after each stable release |
+| Evergreen snapshot | `demo/demo.gif`, `demo/demo.mp4` on `main` | no | a reviewed pull request, using `record.sh` |
+
+The README on `main` shows the release media. Its image points at
+`https://raw.githubusercontent.com/JadenRazo/llm-lint/demo-media/demo/demo.gif`,
+so a new stable release changes what the README shows without a commit to
+`main`. The switch was made after the first publish, for v0.5.0, was verified.
 
 The evergreen snapshot was built from a real release, but it names no version
-so that it does not go stale. It is the fallback and keeps the original link
-to `demo/demo.gif` working.
-
-The README on `main` shows the evergreen snapshot until the `demo-media` branch
-exists and its first publish has been verified. After that, a pull request
-points the README image at
-`https://raw.githubusercontent.com/JadenRazo/llm-lint/demo-media/demo/demo.gif`.
-Until then the workflow's output is visible on the branch only.
+so that it does not go stale. Nothing updates it automatically. It is the
+fallback, and it keeps the original link to `demo/demo.gif` working for pages
+that already embed it.
 
 ## Regenerate locally
 
@@ -186,8 +186,8 @@ If the latest release itself was withdrawn and an older one is latest again,
 run the workflow with `allow_downgrade`; without it the workflow will not
 replace a demo that shows a newer release.
 
-Once the README points at the `demo-media` branch, taking the automated media
-out of it again is one edit: point the image back at `demo/demo.gif`.
+Taking the automated media out of the README is one edit: point the image back
+at `demo/demo.gif`, the evergreen snapshot.
 
 ## Verify the displayed version
 

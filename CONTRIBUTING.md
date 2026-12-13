@@ -108,8 +108,9 @@ previous scanner to them.
 
 `demo-media.yml` rebuilds the README demo from each stable release and
 publishes it to the `demo-media` branch. It runs after `release.yml` completes,
-does not gate the release, and can be re-run on its own. The README shows the
-checked-in `demo/demo.gif` until it is pointed at that branch. After changing the
+does not gate the release, and can be re-run on its own. The README embeds the
+GIF from that branch; the checked-in `demo/demo.gif` is a version-neutral
+fallback that only a pull request changes. After changing the
 example or the drawing in `demo/`, bump the matching version in
 `demo/versions.py`. See [`demo/README.md`](demo/README.md).
 
