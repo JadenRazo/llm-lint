@@ -1,0 +1,19 @@
+# Renderer dependencies for demo/build.py, pinned by hash. Install with:
+#
+#   python3 -m pip install --require-hashes --no-deps -r demo/requirements.txt
+#
+# Hashes cover CPython 3.12 on Linux and macOS (x86_64 and arm64). CLI users
+# never need these; they are for building the README demo only.
+#
+# imageio-ffmpeg is here for the FFmpeg binary it ships, so the encoder is
+# pinned too. Without it, build.py falls back to ffmpeg on PATH.
+pillow==13.0.0 \
+    --hash=sha256:67c8d44ad89fa7eb88de5d6ef6199b1e03dd24974f85a67639fc8badb801fe79 \
+    --hash=sha256:fc481f742ccda20e9ed760b8f978dff50f2a4e9bc253ac167fb0a05b0783ef52 \
+    --hash=sha256:8bf295fe459343bc6093c8e5e0df60bfa189e0fcb775a22e2c2488fdeccc6c0d \
+    --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca
+imageio-ffmpeg==0.8.2 \
+    --hash=sha256:f9cbd6416cf0238f0e94167d91b3326b22d4588eeae1fd788c2e7cac9fc0c7c5 \
+    --hash=sha256:113f7c0b6ea4bbc67005ddb0d8b63ed27a35b01c13c79ea9c459442f627aa4f3 \
+    --hash=sha256:adc2265a001ea60b92b11898c01e47a4d1f3ff8443d7d5992c8e907dbfe8da92 \
+    --hash=sha256:4749aa8d7c46c0c194373e97d0dba0b8cee66cd1c4fcea84a91ac37d46f79dc1

@@ -13,6 +13,7 @@ repository's configured rules; do not export this project's policy to other repo
 | CLI, baseline or reports | `cmd/llm-lint/`, `internal/baseline/`, `internal/report/`, CLI/report golden files |
 | Fixes and hooks | `internal/fixer/`, `internal/hook/`, `cmd/llm-lint/hook.go` |
 | Packaging and releases | `npm/scripts/`, `npm/package.json`, `.goreleaser.yaml`, `.github/workflows/` |
+| README demo media | `demo/`, `.github/workflows/demo-media*.yml`, `demo/tests/`; see `demo/README.md` |
 
 Preserve configurable severity, exclusions, baseline matching and stale-entry
 handling. Rule IDs are stable: never reuse or renumber them; see `CONTRIBUTING.md`.
@@ -42,6 +43,7 @@ go vet ./...
 make test
 node npm/scripts/check-manifests.mjs
 bash scripts/check-workflow-pins.test.sh
+python3 -m unittest discover -s demo/tests
 ```
 
 For code delivery, match the affected CI checks, including platform/output and

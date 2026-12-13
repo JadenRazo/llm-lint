@@ -104,6 +104,15 @@ The release commit also sets the CLI version in `.github/workflows/scan.yml`.
 Other repositories pin that file by commit, so a stale version there ships the
 previous scanner to them.
 
+### README demo
+
+`demo-media.yml` rebuilds the README demo from each stable release and
+publishes it to the `demo-media` branch. It runs after `release.yml` completes,
+does not gate the release, and can be re-run on its own. The README shows the
+checked-in `demo/demo.gif` until it is pointed at that branch. After changing the
+example or the drawing in `demo/`, bump the matching version in
+`demo/versions.py`. See [`demo/README.md`](demo/README.md).
+
 ### Publish authentication
 
 `npm/scripts/check-npm-auth.mjs` checks auth configuration before release side
