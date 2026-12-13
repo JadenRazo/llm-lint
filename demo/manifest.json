@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "variant": "release",
+  "source": {
+    "tag": "v0.5.0",
+    "version": "0.5.0",
+    "commit": "205297d55a4bea38a841994a30a9f8edd2ceb2fd",
+    "archive": "llm-lint_Linux_x86_64.tar.gz",
+    "archive_sha256": "77d7f373fe0fbfc0e6330dcb86f76596b7e7454a7d3a091241bb1404650c8c8a",
+    "binary_sha256": "09a71b14f9b2da9e96f6204a71b1857e88f3b7f32df930cc94a38a588299e069",
+    "signature": "verified"
+  },
+  "fixture_version": "1",
+  "renderer_version": "1",
+  "media": {
+    "demo.gif": {
+      "sha256": "8fe4b884403d4dc3713a15e2d0258eff9db766457a68e7b1d456b6d3f8cd3e09",
+      "bytes": 473884,
+      "frames": 15,
+      "duration_ms": 14240,
+      "loop": 0
+    },
+    "demo.mp4": {
+      "sha256": "60b01ec90f30c54636eeb8009d4f63534ed9ce5145f22db6819a3b232a6657e9",
+      "bytes": 230725
+    }
+  }
+}
