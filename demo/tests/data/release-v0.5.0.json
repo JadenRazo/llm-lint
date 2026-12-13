@@ -1,0 +1,107 @@
+{
+  "_recorded": "GET /repos/JadenRazo/llm-lint/releases/latest on 2026-12-12, trimmed to the fields release.py reads",
+  "tag_name": "v0.5.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-12T07:06:53Z",
+  "assets": [
+    {
+      "name": "checksums.txt",
+      "state": "uploaded",
+      "size": 1194,
+      "digest": "sha256:7f18f74094bcf3bf3ee29762401129910cdd27fba85dc0e2a91d9d831187aeb7",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/checksums.txt"
+    },
+    {
+      "name": "checksums.txt.bundle",
+      "state": "uploaded",
+      "size": 10021,
+      "digest": "sha256:ff52f2615d19fb6351792adb35f3b7e23eb147f7bed2140585d8fc63c040dcf3",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/checksums.txt.bundle"
+    },
+    {
+      "name": "llm-lint_Darwin_arm64.tar.gz",
+      "state": "uploaded",
+      "size": 5162030,
+      "digest": "sha256:275ca8c678e29534ea60caa4b626faf0ba9ea189d064244bf8b65f58723aa586",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Darwin_arm64.tar.gz"
+    },
+    {
+      "name": "llm-lint_Darwin_arm64.tar.gz.spdx.json",
+      "state": "uploaded",
+      "size": 53026,
+      "digest": "sha256:d5d8e6d9af09491fc1371488a372b8284420b73ae409b42dafd8b7aa36409b94",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Darwin_arm64.tar.gz.spdx.json"
+    },
+    {
+      "name": "llm-lint_Darwin_x86_64.tar.gz",
+      "state": "uploaded",
+      "size": 5616296,
+      "digest": "sha256:c642978f50c45df00c24ddcd3866adeb40998b8c047099437d9b72f60d1507ad",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Darwin_x86_64.tar.gz"
+    },
+    {
+      "name": "llm-lint_Darwin_x86_64.tar.gz.spdx.json",
+      "state": "uploaded",
+      "size": 53064,
+      "digest": "sha256:c08f4e16b1d973b3e67832cb84e3b1488cfdda5e05cebe67055a860341f748c8",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Darwin_x86_64.tar.gz.spdx.json"
+    },
+    {
+      "name": "llm-lint_Linux_arm64.tar.gz",
+      "state": "uploaded",
+      "size": 4968158,
+      "digest": "sha256:f659e7b4a32f8ea88f376bd956da9c22f336830079711e66c5b780991d4f7560",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Linux_arm64.tar.gz"
+    },
+    {
+      "name": "llm-lint_Linux_arm64.tar.gz.spdx.json",
+      "state": "uploaded",
+      "size": 52988,
+      "digest": "sha256:536ceaa56205e60290bc1b31f7eaf826c5bbcb3e424464dcddba79871f82c4d3",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Linux_arm64.tar.gz.spdx.json"
+    },
+    {
+      "name": "llm-lint_Linux_x86_64.tar.gz",
+      "state": "uploaded",
+      "size": 5521694,
+      "digest": "sha256:77d7f373fe0fbfc0e6330dcb86f76596b7e7454a7d3a091241bb1404650c8c8a",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Linux_x86_64.tar.gz"
+    },
+    {
+      "name": "llm-lint_Linux_x86_64.tar.gz.spdx.json",
+      "state": "uploaded",
+      "size": 53026,
+      "digest": "sha256:ef9a930283e174b41d276aa3f2f4caef52ee8d3aa9675e5f876545197b468db8",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Linux_x86_64.tar.gz.spdx.json"
+    },
+    {
+      "name": "llm-lint_Windows_arm64.zip",
+      "state": "uploaded",
+      "size": 5081361,
+      "digest": "sha256:f6b1484f72cc5b9172345c15a92874ee144fce2e01eb49397ec24c7c1fe9c26f",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Windows_arm64.zip"
+    },
+    {
+      "name": "llm-lint_Windows_arm64.zip.spdx.json",
+      "state": "uploaded",
+      "size": 57932,
+      "digest": "sha256:08d09fa2c800ce676c232926baf2b363d6d3e0e8ddd0ca1920737c450aa4dd9d",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Windows_arm64.zip.spdx.json"
+    },
+    {
+      "name": "llm-lint_Windows_x86_64.zip",
+      "state": "uploaded",
+      "size": 5737108,
+      "digest": "sha256:a0dc72cf20f40a9bf490cb09483ccfe9b562cec5c6605d7f5f9c0ad358c4f908",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Windows_x86_64.zip"
+    },
+    {
+      "name": "llm-lint_Windows_x86_64.zip.spdx.json",
+      "state": "uploaded",
+      "size": 57973,
+      "digest": "sha256:ae1f5d96de5667a78b3f1611173e51547cfa2ae6cca2d9af7a0e4aab50a3b41a",
+      "browser_download_url": "https://github.com/JadenRazo/llm-lint/releases/download/v0.5.0/llm-lint_Windows_x86_64.zip.spdx.json"
+    }
+  ]
+}

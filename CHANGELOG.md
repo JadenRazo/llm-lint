@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README demo is now built from a real release binary in a disposable
+  example repository, and shows one check running locally and in CI. A
+  separate `demo-media` workflow rebuilds it after each stable release and
+  publishes it to the `demo-media` branch. The CLI is unchanged.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

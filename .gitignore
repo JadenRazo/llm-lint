@@ -8,7 +8,8 @@ coverage.html
 *.tgz
 npm/build/
 node_modules/
-demo/llm-lint-demo-frames-*/
+demo/out/
+__pycache__/
 .idea/
 .vscode/
 .DS_Store
