@@ -8,11 +8,11 @@
 
 A policy-as-code CLI for repository boundaries around AI-assisted development. It detects local instruction files, tool configuration, leaked boilerplate, and configurable provenance markers before they cross into a published codebase.
 
-![Animated example: llm-lint scan reports LLM001 for a CLAUDE.md file Git still tracks, the same check fails in a CI job, the fix is previewed and applied, and the CI check passes.](demo/demo.gif)
+![Animated example: llm-lint scan reports LLM001 for a CLAUDE.md file Git still tracks, the same check fails in a CI job, the fix is previewed and applied, and the CI check passes.](https://raw.githubusercontent.com/JadenRazo/llm-lint/demo-media/demo/demo.gif)
 
 [Run it locally: quick start](#quick-start) · [Enforce it in CI: reusable GitHub Actions workflow](#github-actions-reusable-workflow)
 
-In this example repository, `llm-lint scan` reports a `CLAUDE.md` that Git still tracks even though `.gitignore` lists it. A CI job running `llm-lint scan --fail-on error` fails on the same file. `--fix-preview` shows the change, `--fix` untracks the file and keeps it on disk, and once that change is committed the same CI job passes. The example is built from a real release; see [`demo/`](demo/README.md).
+In this example repository, `llm-lint scan` reports a `CLAUDE.md` that Git still tracks even though `.gitignore` lists it. A CI job running `llm-lint scan --fail-on error` fails on the same file. `--fix-preview` shows the change, `--fix` untracks the file and keeps it on disk, and once that change is committed the same CI job passes. The example is rebuilt from each stable release and names the release it ran; see [`demo/`](demo/README.md).
 
 For every finding, `llm-lint` reports **what** it found, **where**, **why it matters**, and a concrete remediation. Teams choose which rules and severities match their publication, disclosure, and retention policies; every built-in rule is configurable.
 
