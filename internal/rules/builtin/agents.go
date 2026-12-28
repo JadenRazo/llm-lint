@@ -12,8 +12,11 @@ const (
 	// escaped "&lt;" ends in a semicolon.
 	addressStart = `(?:^|[<\s(:;])(?:\d+\+)?`
 
+	// addressEnd keeps openai.com from matching openai.com.example.org.
+	addressEnd = `(?:$|[>\s),;&])`
+
 	// claudeAddress matches the addresses that Claude tools commit with.
-	claudeAddress = addressStart + `(?:noreply@anthropic\.com|claude\[bot\]@users\.noreply\.github\.com)\b`
+	claudeAddress = addressStart + `(?:noreply@anthropic\.com|claude\[bot\]@users\.noreply\.github\.com)` + addressEnd
 
 	// claudeModel matches Claude followed by a model or product name.
 	claudeModel = `claude(?:\s+|-)(?:code|opus|sonnet|haiku|fable|mythos)\b`
@@ -35,7 +38,7 @@ const (
 		`|noreply@coderabbit\.ai` +
 		`|(?:noreply|codeium|windsurf|cascade)@(?:codeium|windsurf)\.com` +
 		`|` + agentApp + `\[bot\]@users\.noreply\.github\.com` +
-		`)\b`
+		`)` + addressEnd
 
 	// agentApp matches the GitHub app name of a coding agent, without "[bot]".
 	agentApp = `(?:copilot-swe-agent|cursor|chatgpt-codex-connector|gemini-code-assist|gemini-cli` +
@@ -50,23 +53,26 @@ const (
 
 	// toolName matches tools as they name themselves in a footer or an
 	// attribution trailer. Claude has rules of its own.
-	toolName = `(?:` + unnamedTool + `|(?:google )?jules|devin|cline|trae|kimi)`
+	toolName = `(?:` + unnamedTool + `|` + namedTool + `)`
 
-	// unnamedTool is toolName without the tools that share a name with people.
-	unnamedTool = `(?:(?:openai )?codex|chatgpt|gpt-\d|cursor|(?:github )?copilot|gemini|amp` +
-		`|openhands|opencode|(?:charm )?crush|(?:factory )?droid|replit|lovable|warp|oz|kiro|qwen|aider` +
-		`|roo code|junie|augment|windsurf|cascade|v0|goose|grok|amazon q|kilo code|qoder|deepseek)`
+	// namedTool matches the tools that share a name with people.
+	namedTool = `(?:(?:google )?jules|devin|cline|trae|kimi|junie|kiro|oz)`
+
+	// unnamedTool matches the others.
+	unnamedTool = `(?:(?:openai )?codex|chatgpt|gpt-\d[\w.-]*|cursor|(?:github )?copilot|gemini|amp` +
+		`|openhands|opencode|(?:charm )?crush|(?:factory )?droid|replit|lovable|warp|qwen|aider` +
+		`|roo code|augment|windsurf|cascade|v0|goose|grok|amazon q|kilo code|qoder|deepseek)`
 
 	// toolModel follows a name that is certain to be a tool's: a product, a
 	// model or a version.
-	toolModel = `(?:[ -](?:code|cli|agent|ai|opus|sonnet|haiku|fable|mythos|composer)\b|\s*[:/]|[ -]?[vk]?\d)`
+	toolModel = `(?:[ -](?:code|cli|chat|agent|ai|opus|sonnet|haiku|fable|mythos|composer)\b|\s*[:/]|[ -]?[vk]?\d)`
 
 	// toolEnd follows a name with nothing after it that could be a surname.
-	toolEnd = `\s*(?:$|[(,;<]|(?:via|with)\b)`
+	toolEnd = `\s*(?:$|[(,;]|(?:via|with)\b)`
 
 	// toolLink matches a Markdown link to a tool that ends its line. The text
 	// of the link, or a remark in parentheses after it, can wrap.
-	toolLink = `\[` + toolName + `\b(?:[^\]\n]*$|[^\]\n]*\](?:[(\[][^)\]\n]*[)\]])?(?:\s*\([^)\n]*\)?)?` + markup + `$)`
+	toolLink = `\[(?:` + unnamedTool + `\b[^\]\n]*|` + namedTool + `(?: (?:ai|cli|agent|code))?)(?:$|\](?:[(\[][^)\]\n]*[)\]])?(?:\s*\([^)\n]*\)?)?` + markup + `$)`
 
 	// markup matches what can surround a footer: Markdown, emoji, HTML tags.
 	markup = `(?:<[^>\n]*>|[^\p{L}\p{N}\n])*`

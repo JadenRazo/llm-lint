@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/go-git/go-billy/v5"
@@ -185,4 +186,24 @@ func (s *storer) HasEncodedObject(h plumbing.Hash) error {
 		}
 	}
 	return s.Storage.HasEncodedObject(h)
+}
+
+// HashesWithPrefix lets a shortened commit ID name a borrowed commit.
+func (s *storer) HashesWithPrefix(prefix []byte) ([]plumbing.Hash, error) {
+	hashes, err := s.Storage.HashesWithPrefix(prefix)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range s.borrowed {
+		more, err := b.HashesWithPrefix(prefix)
+		if err != nil {
+			continue // as for a borrowed store that cannot be read
+		}
+		for _, h := range more {
+			if !slices.Contains(hashes, h) {
+				hashes = append(hashes, h)
+			}
+		}
+	}
+	return hashes, nil
 }

@@ -39,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Path rules apply to symlinks, such as a `CLAUDE.md` that points to
   `AGENTS.md`, and to files over 5 MB.
 - `--fix` removes a line only if it starts with the marker, apart from comment
-  signs and markup. It could delete a line of code that mentions a marker, or the
+  signs and markup, and never one that opens or closes a longer comment. It could delete a line of code that mentions a marker, or the
   subject of a commit.
 - A canceled scan exits with an error. A canceled history scan passed as clean.
 - `LLM003` no longer reports people named Claude who work at Anthropic.
@@ -52,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only those reach the regular expressions. Files and history are scanned side
   by side.
 - `bytes_read` in JSON output no longer includes the rest of a binary file after
-  the part that identifies it as binary.
+  the part that identifies it as binary. `--staged-only` still reads such files whole.
 - The README demo is now built from a real release binary in a disposable
   example repository, and shows one check running locally and in CI. A
   separate `demo-media` workflow rebuilds it after each stable release and

@@ -71,6 +71,21 @@ func TestOpen_BorrowedStores(t *testing.T) {
 	mustReadHead(t, second)
 	mustReadHead(t, third)
 
+	repo, err := gitrepo.Open(third)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, err := repo.Head()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := repo.ResolveRevision(plumbing.Revision(head.Hash().String()[:9])); err != nil || *got != head.Hash() {
+		t.Errorf("short ID of a borrowed commit: got %v, %v", got, err)
+	}
+	if err := repo.Close(); err != nil {
+		t.Error(err)
+	}
+
 	// A relative path starts at the object directory, also when the scan runs
 	// in a linked worktree, which has no objects of its own.
 	rel, err := filepath.Rel(filepath.Join(second, ".git", "objects"), filepath.Join(first, ".git", "objects"))
@@ -84,7 +99,7 @@ func TestOpen_BorrowedStores(t *testing.T) {
 	mustReadHead(t, worktree)
 
 	borrow(t, second, "/does/not/exist/objects")
-	repo, err := gitrepo.Open(second)
+	repo, err = gitrepo.Open(second)
 	if err != nil {
 		t.Fatalf("a missing store must not stop the scan: %v", err)
 	}

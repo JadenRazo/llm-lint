@@ -12,7 +12,8 @@ func init() {
 		TrailerPatterns: []string{
 			// Deliberately does NOT match `Claude <…>` or `Claude Surname <…>`
 			// at another address: people are named Claude too, also at Anthropic.
-			`(?i)^co-authored-by:\s*claude(?:\s+ai|\s+\S*\d[^<]*|\s*\([^<]*)?\s*<[^>]*@anthropic\.com>`,
+			`(?i)^co-authored-by:\s*claude(?:\s+ai|[\s-]+\S*\d[^<]*|\s*\([^<]*(?:\d|\bai\b|anthropic|code|opus|sonnet|haiku|fable|mythos)[^<]*)?\s*<[^>]*@anthropic\.com>`,
+			`(?i)^co-authored-by:.*<claude-(?:\d|code|opus|sonnet|haiku|fable|mythos)[\w.-]*@anthropic\.com>`,
 			`(?i)^co-authored-by:.*` + claudeAddress,
 			`(?i)^co-authored-by:\s*` + claudeModel,
 		},
@@ -105,7 +106,7 @@ GitHub on your behalf can add its own footer, which this setting may not cover.`
 		Kind:     rules.KindGitTrailer,
 		TrailerPatterns: []string{
 			`(?i)^co-authored-by:.*` + agentAddress,
-			`(?i)^co-authored-by:\s*` + agentName + `\s*(?:[<(]|$)`,
+			`(?i)^co-authored-by:\s*` + agentName + `(?:\s*(?:[<(]|$)|\s+(?:using|via|with)\b)`,
 			`(?i)^co-authored-by:\s*github\s+copilot\b`,
 		},
 		AutoFix:     rules.AutoFix{AmendLatestCommit: true},
@@ -121,14 +122,14 @@ GitHub on your behalf can add its own footer, which this setting may not cover.`
 		Kind:     rules.KindGitTrailer,
 		TrailerPatterns: []string{
 			`(?i)^(?:assisted-by|generated-by|co-developed-by|made-with|ai-assisted(?:-by)?|signed-off-by|authored-by):.*(?:` + claudeAddress + `|` + agentAddress + `)`,
-			`(?i)^(?:assisted-by|generated-by|co-developed-by|made-with|ai-assisted(?:-by)?):.*\b` + claudeModel,
-			`(?i)^(?:assisted-by|generated-by|co-developed-by|made-with|ai-assisted(?:-by)?):\s*(?:` + toolName + `|claude)` + toolModel,
+			`(?i)^(?:assisted-by|generated-by|co-developed-by|made-with|ai-assisted(?:-by)?):[^<(]*\b` + claudeModel + `[^<]*$`,
+			`(?i)^(?:assisted-by|generated-by|co-developed-by|made-with|ai-assisted(?:-by)?):\s*(?:` + toolName + `|claude(?: \(anthropic\))?)` + toolModel,
 			// People assist and co-develop: a bare name that people have, or a
 			// name with a surname, is not reported.
 			`(?i)^(?:assisted-by|co-developed-by):\s*` + unnamedTool + toolEnd,
 			`(?i)^(?:generated-by|made-with|ai-assisted(?:-by)?):\s*(?:` + toolName + `|claude)` + toolEnd,
 		},
-		AutoFix:     rules.AutoFix{AmendLatestCommit: true},
+		// No automatic fix: a project can require this disclosure.
 		Description: "Trailer such as `Assisted-by:`, `Generated-by:` or `Made-with:` that names an AI tool. Some projects, including the Linux kernel, require this disclosure.",
 		Remediation: "Turn off the attribution setting of the tool. If the project requires the disclosure, disable LLM020 in `.llmlint.yaml` instead of removing the trailer.",
 	})
@@ -165,7 +166,7 @@ GitHub on your behalf can add its own footer, which this setting may not cover.`
 			`(?i)^` + markup + thisChange + `(?:auto-?)?generated (?:with|by|using) ` + toolName + `(?: (?:code|cli|agent|app|agent mode))?` + markup + `$`,
 			`(?i)^` + markup + thisChange + `(?:automatically )?(?:created|made|opened|written) (?:automatically )?(?:with|by|using) ` + toolLink,
 			`(?i)^` + markup + `generated (?:with|by) ai` + markup + `$`,
-			`(?i)^` + markup + `pr created automatically by jules\b`,
+			`(?i)^` + markup + `pr created automatically by jules(?: for task\b|` + markup + `$)`,
 		},
 		AutoFix:     rules.AutoFix{AmendLatestCommit: true},
 		Description: "Footer such as `Generated with Crush` or `Made with [Cursor](https://cursor.com)` that a coding agent adds to the message. LLM004 covers Claude.",
@@ -179,7 +180,7 @@ GitHub on your behalf can add its own footer, which this setting may not cover.`
 		Category: rules.CatGeneric,
 		Kind:     rules.KindGitMessage,
 		MessagePatterns: []string{
-			`(?i)(?:^|[^\w./@-]|//(?:www\.)?)` + chatLink,
+			`(?i)(?:^|[^\w./@-]|https?://(?:www\.)?)` + chatLink,
 		},
 		YieldToTrailers: true, // LLM016 and LLM021 report session trailers
 		// No automatic fix: the link can be part of a sentence.

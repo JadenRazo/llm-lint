@@ -388,6 +388,9 @@ var commitMarkStart = regexp.MustCompile(`(?i)^(?:<[^>\n]*>|[^\p{L}\p{N}\n"'\x60
 func shouldRemoveCommitLine(line string, rs []rules.Rule) bool {
 	line = strings.TrimRight(line, "\r")
 	start := len(commitMarkStart.FindString(line))
+	if !balanced(line, "[", "]") || !balanced(line, "(", ")") {
+		return false // a wrapped footer: the rest of it is on the next line
+	}
 	for _, r := range rs {
 		patterns := r.MessagePatterns
 		if r.Kind == rules.KindGitTrailer {
@@ -595,22 +598,27 @@ func lenCommitTargets(targets map[string][]rules.Rule) int {
 }
 
 var (
-	// contentMarkStart matches the comment markers and markup that can come
-	// before a marker. A quote, or a slash that starts no comment, is code.
-	contentMarkStart = regexp.MustCompile(`^(?://|/\*|\*/|[^\p{L}\p{N}"'\x60|=/])*`)
-	// codeAfterComment matches a line that goes on after a block comment.
-	codeAfterComment = regexp.MustCompile(`(?:\*/|-->)\s*\S`)
+	// contentMarkStart matches one comment opener, or a quote or list sign, and
+	// emphasis or emoji after it. Other punctuation in front is code.
+	contentMarkStart = regexp.MustCompile(`^[\s>]*(?://[/!]*|/\*[*!]*|\*+|#+|;+|--+|<!--+|%+|[-+])?(?:[\s*_~#]|[^\p{L}\p{N}\x00-\x7F])*`)
+	// codeAfterMark matches what a line of a comment or a paragraph does not
+	// hold: the end of a string or a tag, code after a block comment, or a
+	// backslash that joins the next line.
+	codeAfterMark  = regexp.MustCompile(`["\x60]|'\s*[;,)\]}+]|'''|</|(?:\*/|-->)\s*\S|\\\s*$`)
+	startsWithWord = regexp.MustCompile(`^[\p{L}\p{N}]`)
 )
 
 // shouldRemoveLine reports whether the marker is all there is on the line. A
-// line of code that mentions a marker, such as a test for one, has to stay.
+// line of code that mentions a marker has to stay, and so does a line that
+// opens or closes a comment that goes on.
 func shouldRemoveLine(line []byte, rs []rules.Rule) bool {
 	if len(rs) == 0 {
 		return false
 	}
 	line = bytes.TrimRight(line, "\r\n")
 	start := len(contentMarkStart.Find(line))
-	if next := line[start:]; len(next) > 0 && bytes.ContainsAny(next[:1], "\"'`|=/") || codeAfterComment.Match(line) {
+	if !startsWithWord.Match(line[start:]) || codeAfterMark.Match(line) ||
+		!balanced(string(line), "/*", "*/") || !balanced(string(line), "<!--", "-->") {
 		return false
 	}
 	for _, r := range rs {
@@ -625,6 +633,10 @@ func shouldRemoveLine(line []byte, rs []rules.Rule) bool {
 		}
 	}
 	return false
+}
+
+func balanced(s, open, end string) bool {
+	return strings.Count(s, open) == strings.Count(s, end)
 }
 
 func splitLines(data []byte) [][]byte {
