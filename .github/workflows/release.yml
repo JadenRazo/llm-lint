@@ -192,5 +192,7 @@ jobs:
       # A green `npm publish` only proves the upload was accepted. This installs
       # the parent from the public registry the way a user would and runs the
       # binary, which is the claim that actually matters.
+      # npm took seven minutes to show every package of v0.5.0. With the default
+      # wait of three, v0.4.2 and v0.5.0 were reported as failed releases.
       - name: Verify the release is installable from npm
-        run: node npm/scripts/verify-published.mjs --version "${GITHUB_REF_NAME#v}"
+        run: node npm/scripts/verify-published.mjs --version "${GITHUB_REF_NAME#v}" --timeout 1200

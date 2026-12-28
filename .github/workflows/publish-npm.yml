@@ -218,7 +218,7 @@ jobs:
         if: ${{ inputs.dry_run != true }}
         env:
           TAG: ${{ inputs.tag }}
-        run: node "$LLM_LINT_RELEASE_TOOLS/verify-published.mjs" --version "${TAG#v}"
+        run: node "$LLM_LINT_RELEASE_TOOLS/verify-published.mjs" --version "${TAG#v}" --timeout 1200
 
       - name: Confirm npm and GitHub now agree
         # Only meaningful for the newest release; a backfill of an older tag is
