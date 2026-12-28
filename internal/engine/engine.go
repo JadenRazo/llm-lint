@@ -123,6 +123,11 @@ func (e *Engine) RunContext(ctx context.Context, root string) (*Result, error) {
 		}
 	}
 
+	// A canceled scan has not seen everything, so it must not pass as clean.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	if e.prEvent != "" && e.cfg.PullRequestEnabled() && !e.cfg.StagedOnly() {
 		if err := e.scanPullRequest(res); err != nil {
 			return nil, err

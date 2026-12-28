@@ -4,7 +4,7 @@ package gitrepo
 import (
 	"errors"
 	"fmt"
-	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -43,7 +43,7 @@ func Open(root string) (*Repo, error) {
 
 	main := openStore(dot)
 	s := &storer{Storage: main}
-	for _, dir := range borrowedStores(dot) {
+	for _, dir := range borrowedStores(dot.Root()) {
 		s.borrowed = append(s.borrowed, openStore(osfs.New(dir)))
 	}
 	repo := &Repo{stores: append(s.borrowed, main)}
@@ -72,34 +72,93 @@ func (r *Repo) Close() error {
 // openStore keeps pack files open until Close. The default is to reopen the
 // pack for every object, which costs more than reading a commit does.
 func openStore(fs billy.Filesystem) *filesystem.Storage {
-	return filesystem.NewStorageWithOptions(fs, cache.NewObjectLRUDefault(), filesystem.Options{KeepDescriptors: true})
+	return filesystem.NewStorageWithOptions(ownObjects{fs}, cache.NewObjectLRUDefault(), filesystem.Options{KeepDescriptors: true})
 }
 
-// borrowedStores returns the repositories that a clone made with --shared or
-// --reference takes objects from.
-func borrowedStores(dot billy.Filesystem) []string {
-	f, err := dot.Open(dot.Join("objects", "info", "alternates"))
-	if err != nil {
-		return nil
+// ownObjects hides the list of borrowed stores from the git library, which
+// would follow a store that borrows from itself without end.
+type ownObjects struct{ billy.Filesystem }
+
+func (fs ownObjects) Open(name string) (billy.File, error) {
+	if filepath.ToSlash(name) == "objects/info/alternates" {
+		return nil, os.ErrNotExist
 	}
-	defer f.Close()
-	data, err := io.ReadAll(f)
-	if err != nil {
-		return nil
-	}
+	return fs.Filesystem.Open(name)
+}
+
+// maxBorrowDepth is how far Git follows stores that borrow from each other.
+const maxBorrowDepth = 5
+
+// borrowedStores returns the Git directories that a clone made with --shared or
+// --reference takes objects from, including those they borrow from in turn.
+func borrowedStores(gitDir string) []string {
 	var dirs []string
-	for line := range strings.Lines(string(data)) {
+	level := []string{filepath.Join(commonDir(gitDir), "objects")}
+	seen := map[string]bool{realPath(level[0]): true}
+	for range maxBorrowDepth {
+		var next []string
+		for _, objects := range level {
+			for _, dir := range alternates(objects) {
+				if id := realPath(dir); !seen[id] {
+					seen[id] = true
+					next = append(next, dir)
+					dirs = append(dirs, filepath.Dir(dir))
+				}
+			}
+		}
+		level = next
+	}
+	return dirs
+}
+
+// commonDir returns the main Git directory of a linked worktree, which holds
+// the objects, or gitDir itself.
+func commonDir(gitDir string) string {
+	dir := strings.TrimSpace(string(readRegular(filepath.Join(gitDir, "commondir"))))
+	switch {
+	case dir == "":
+		return gitDir
+	case filepath.IsAbs(dir):
+		return dir
+	}
+	return filepath.Join(gitDir, dir)
+}
+
+// alternates lists the object directories that objects borrows from.
+func alternates(objects string) []string {
+	var dirs []string
+	for line := range strings.Lines(string(readRegular(filepath.Join(objects, "info", "alternates")))) {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		objects := filepath.FromSlash(line)
-		if !filepath.IsAbs(objects) {
-			objects = filepath.Join(dot.Root(), "objects", objects)
+		dir := filepath.FromSlash(line)
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(objects, dir)
 		}
-		dirs = append(dirs, filepath.Dir(objects))
+		dirs = append(dirs, dir)
 	}
 	return dirs
+}
+
+// readRegular returns the content of a regular file, or nil. Opening a named
+// pipe would block.
+func readRegular(path string) []byte {
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return data
+}
+
+func realPath(path string) string {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		return real
+	}
+	return filepath.Clean(path)
 }
 
 // storer looks for objects in the borrowed stores before its own. The git

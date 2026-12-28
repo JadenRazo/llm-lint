@@ -198,44 +198,61 @@ func excludedCommits(ctx context.Context, repo *gitrepo.Repo, since *plumbing.Ha
 	return excluded
 }
 
+// textHit is a line of a message that a trailer or message rule matches.
+type textHit struct {
+	rule rules.Rule
+	line int
+	text string
+}
+
+// findInText applies the trailer and message rules. Hits of one rule are next to
+// each other, in line order. hasSubject says that the first line is a subject.
+//
+// Every line counts, not only the last paragraph, which is all Git treats as
+// trailers: a squash merge keeps the trailers of each squashed commit in the
+// middle of its message, and tools append a footer below existing trailers.
+func (s *Scanner) findInText(text []byte, hasSubject bool) []textHit {
+	var out []textHit
+	trailers := map[int]int{} // line -> rank of the highest severity reported
+	for _, h := range s.trailers.lines.Find(text) {
+		r := s.trailers.rules[h.Group]
+		trailers[h.Line] = max(trailers[h.Line], r.Severity.Rank())
+		out = append(out, textHit{rule: r, line: h.Line, text: string(h.Text)})
+	}
+	for _, h := range s.messages.lines.Find(text) {
+		r := s.messages.rules[h.Group]
+		if r.SubjectOnly && (!hasSubject || h.Line > 1) {
+			continue
+		}
+		if r.YieldToTrailers && trailers[h.Line] >= r.Severity.Rank() {
+			continue
+		}
+		out = append(out, textHit{rule: r, line: h.Line, text: string(h.Text)})
+	}
+	return out
+}
+
 // applyToCommit reports each rule at most once per commit.
 func (s *Scanner) applyToCommit(c *object.Commit, res *Result) {
-	msg := []byte(c.Message)
-	report := func(set ruleSet, hits []match.Hit, skip map[int]bool) map[int]bool {
-		if len(hits) == 0 {
-			return nil
+	add := func(r rules.Rule, author, text string) {
+		if n := len(res.Matches); n > 0 && res.Matches[n-1].Rule.ID == r.ID && res.Matches[n-1].CommitSHA == c.Hash.String() {
+			return
 		}
-		lines := map[int]bool{}
-		reported := -1
-		for _, h := range hits {
-			lines[h.Line] = true
-			if h.Group == reported || skip[h.Line] {
-				continue
-			}
-			reported = h.Group
-			res.Matches = append(res.Matches, rules.Match{
-				Rule:      set.rules[h.Group],
-				CommitSHA: c.Hash.String(),
-				CommitMsg: firstLine(c.Message),
-				Author:    identity(c.Author),
-				Snippet:   strings.TrimRight(string(h.Text), "\r"),
-			})
-		}
-		return lines
+		res.Matches = append(res.Matches, rules.Match{
+			Rule:      r,
+			CommitSHA: c.Hash.String(),
+			CommitMsg: firstLine(c.Message),
+			Author:    author,
+			Snippet:   strings.TrimRight(text, "\r"),
+		})
 	}
-
-	// Every line counts, not only the last paragraph, which is all Git treats
-	// as trailers: a squash merge keeps the trailers of each squashed commit in
-	// the middle of its message.
-	trailerLines := report(s.trailers, s.trailers.lines.Find(msg), nil)
-	report(s.messages, s.messages.lines.Find(msg), trailerLines)
-
+	for _, h := range s.findInText([]byte(c.Message), true) {
+		add(h.rule, identity(c.Author), h.text)
+	}
 	people := identity(c.Author) + "\n" + identity(c.Committer)
-	before := len(res.Matches)
-	report(s.identities, s.identities.lines.Find([]byte(people)), nil)
-	for i := before; i < len(res.Matches); i++ {
+	for _, h := range s.identities.lines.Find([]byte(people)) {
 		// Name the account that matched, which can be the committer.
-		res.Matches[i].Author = res.Matches[i].Snippet
+		add(s.identities.rules[h.Group], string(h.Text), string(h.Text))
 	}
 }
 

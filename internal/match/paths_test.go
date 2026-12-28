@@ -15,13 +15,13 @@ var testGlobs = [][]string{
 	{"CLAUDE_*.md", "**/CLAUDE_*.md"},
 	{".aider*", "**/.aider*"},
 	{"**/.github/prompts/**/*.prompt.md"},
-	{"**/{a,b/c}.txt", "*", "**/[xy]z"},
+	{"**/{a,b/c}.txt", "*", "**/[xy]z", "a[/b]c"},
 }
 
 func TestPaths_AgreesWithDoublestar(t *testing.T) {
 	parts := []string{
 		"CLAUDE.md", ".claude", "CLAUDE_NOTES.md", ".aider.conf.yml", ".aider", ".github", "prompts",
-		"x.prompt.md", "src", "a.txt", "b", "c.txt", "xz", "claude.md", "",
+		"x.prompt.md", "src", "a.txt", "b", "c.txt", "xz", "claude.md", "", "abc", "a", "c",
 	}
 	p := NewPaths(testGlobs)
 	rng := rand.New(rand.NewSource(1))

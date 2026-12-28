@@ -52,11 +52,11 @@ func NewPaths(groups [][]string) *Paths {
 // globKey returns the longest component of glob without wildcards, or else the
 // longest literal start of a component.
 func globKey(glob string) (name, prefix string) {
-	if strings.ContainsAny(glob, `{\`) {
-		return "", "" // alternatives may span components
+	if strings.ContainsAny(glob, `{[\`) {
+		return "", "" // alternatives and classes may hold a slash
 	}
 	for part := range strings.SplitSeq(glob, "/") {
-		i := strings.IndexAny(part, "*?[")
+		i := strings.IndexAny(part, "*?")
 		switch {
 		case i < 0 && len(part) > len(name):
 			name = part

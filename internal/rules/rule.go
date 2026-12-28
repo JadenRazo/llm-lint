@@ -88,15 +88,25 @@ type Rule struct {
 	TrailerPatterns  []string
 	MessagePatterns  []string
 	IdentityPatterns []string
+
+	// SubjectOnly limits a message rule to the first line of a commit message
+	// and the title of a pull request.
+	SubjectOnly bool
+
+	// YieldToTrailers keeps a message rule from repeating a line that a trailer
+	// rule reports, unless the message rule is the more severe of the two.
+	YieldToTrailers bool
 }
 
 type AutoFix struct {
 	// GitignorePatterns are appended to .gitignore for path rules before the
 	// matched path is removed from the git index with `git rm --cached`.
 	GitignorePatterns []string
-	// RemoveLine removes content-rule lines that match the rule's patterns.
+	// RemoveLine removes content-rule lines that start with a match, apart
+	// from comment markers. Lines with other text or code before it stay.
 	RemoveLine bool
 	// AmendLatestCommit removes matching git-message/trailer lines from HEAD.
+	// The subject stays, and so does a line with other text before the match.
 	AmendLatestCommit bool
 }
 

@@ -7,34 +7,39 @@ package builtin
 // patterns use the addresses that tools commit with, the accounts of GitHub
 // apps, and names no person has.
 const (
+	// addressStart keeps an address from matching the end of a longer one, as
+	// in sam+codex@openai.com. GitHub puts the account number in front, and an
+	// escaped "&lt;" ends in a semicolon.
+	addressStart = `(?:^|[<\s(:;])(?:\d+\+)?`
+
 	// claudeAddress matches the addresses that Claude tools commit with.
-	claudeAddress = `(?:\bnoreply@anthropic\.com\b|\bclaude\[bot\]@users\.noreply\.github\.com\b)`
+	claudeAddress = addressStart + `(?:noreply@anthropic\.com|claude\[bot\]@users\.noreply\.github\.com)\b`
 
 	// claudeModel matches Claude followed by a model or product name.
-	claudeModel = `claude(?:[ -](?:code|opus|sonnet|haiku|fable)\b)`
+	claudeModel = `claude(?:\s+|-)(?:code|opus|sonnet|haiku|fable|mythos)\b`
 
 	// agentAddress matches the addresses of other coding agents.
-	agentAddress = `(?:` +
-		`\bcursoragent@cursor\.com\b` +
-		`|\b(?:noreply|codex)@openai\.com\b` +
-		`|\bcopilot@(?:github\.com|users\.noreply\.github\.com)\b` +
-		`|\b(?:openhands|opendevin)@all-hands\.dev\b` +
-		`|\bnoreply@opencode\.ai\b|\bopencode@sst\.dev\b` +
-		`|\bcrush@charm\.land\b` +
-		`|\b(?:oz-)?agent@warp\.dev\b` +
-		`|\bqwen-coder ?@alibabacloud\.com\b|\bnoreply@qwen\.ai\b` +
-		`|\b(?:noreply|aider)@aider\.chat\b` +
-		`|\broomote@roocode\.com\b` +
-		`|\bamp@ampcode\.com\b` +
-		`|\bvibe@mistral\.ai\b` +
-		`|\bnoreply@coderabbit\.ai\b` +
-		`|\b(?:noreply|codeium|windsurf|cascade)@(?:codeium|windsurf)\.com\b` +
-		`|\b` + agentApp + `\[bot\]@users\.noreply\.github\.com\b` +
-		`)`
+	agentAddress = addressStart + `(?:` +
+		`cursoragent@cursor\.com` +
+		`|(?:noreply|codex)@openai\.com` +
+		`|copilot@(?:github\.com|users\.noreply\.github\.com)` +
+		`|(?:openhands|opendevin)@all-hands\.dev` +
+		`|noreply@opencode\.ai|opencode@sst\.dev` +
+		`|crush@charm\.land` +
+		`|(?:oz-)?agent@warp\.dev` +
+		`|qwen-coder ?@alibabacloud\.com|noreply@qwen\.ai` +
+		`|(?:noreply|aider)@aider\.chat` +
+		`|roomote@roocode\.com` +
+		`|amp@ampcode\.com` +
+		`|vibe@mistral\.ai` +
+		`|noreply@coderabbit\.ai` +
+		`|(?:noreply|codeium|windsurf|cascade)@(?:codeium|windsurf)\.com` +
+		`|` + agentApp + `\[bot\]@users\.noreply\.github\.com` +
+		`)\b`
 
 	// agentApp matches the GitHub app name of a coding agent, without "[bot]".
 	agentApp = `(?:copilot-swe-agent|cursor|chatgpt-codex-connector|gemini-code-assist|gemini-cli` +
-		`|google-labs-jules|devin-ai-integration|opencode-agent|factory-droid|roomote|qwen-code` +
+		`|google-labs-jules|devin-ai-integration|opencode-agent|factory-droid|roomote(?:-v0)?|qwen-code` +
 		`|coderabbitai|ellipsis-dev|greptile-apps|cubic-dev-ai|sweep-ai|codegen-sh` +
 		`|gpt-engineer-app|lovable-dev|v0|amazon-q-developer|kiro-agent|jetbrains-junie)`
 
@@ -45,9 +50,23 @@ const (
 
 	// toolName matches tools as they name themselves in a footer or an
 	// attribution trailer. Claude has rules of its own.
-	toolName = `(?:(?:openai )?codex|chatgpt|gpt-\d|cursor|(?:github )?copilot|gemini|(?:google )?jules|devin|amp` +
+	toolName = `(?:` + unnamedTool + `|(?:google )?jules|devin|cline|trae|kimi)`
+
+	// unnamedTool is toolName without the tools that share a name with people.
+	unnamedTool = `(?:(?:openai )?codex|chatgpt|gpt-\d|cursor|(?:github )?copilot|gemini|amp` +
 		`|openhands|opencode|(?:charm )?crush|(?:factory )?droid|replit|lovable|warp|oz|kiro|qwen|aider` +
-		`|roo code|junie|augment|windsurf|cascade|v0|goose|cline|grok|trae|amazon q|kilo code|qoder|deepseek|kimi)`
+		`|roo code|junie|augment|windsurf|cascade|v0|goose|grok|amazon q|kilo code|qoder|deepseek)`
+
+	// toolModel follows a name that is certain to be a tool's: a product, a
+	// model or a version.
+	toolModel = `(?:[ -](?:code|cli|agent|ai|opus|sonnet|haiku|fable|mythos|composer)\b|\s*[:/]|[ -]?[vk]?\d)`
+
+	// toolEnd follows a name with nothing after it that could be a surname.
+	toolEnd = `\s*(?:$|[(,;<]|(?:via|with)\b)`
+
+	// toolLink matches a Markdown link to a tool that ends its line. The text
+	// of the link, or a remark in parentheses after it, can wrap.
+	toolLink = `\[` + toolName + `\b(?:[^\]\n]*$|[^\]\n]*\](?:[(\[][^)\]\n]*[)\]])?(?:\s*\([^)\n]*\)?)?` + markup + `$)`
 
 	// markup matches what can surround a footer: Markdown, emoji, HTML tags.
 	markup = `(?:<[^>\n]*>|[^\p{L}\p{N}\n])*`
@@ -61,15 +80,15 @@ const (
 	// chatLink matches the address of a conversation or an agent run. Such a
 	// link is private to an account, or publishes the conversation.
 	chatLink = `(?:` +
-		`\bclaude\.ai/(?:code/session_|share/|chat/)[\w-]+` +
-		`|\bchatgpt\.com/(?:share/|c/|codex/(?:cloud/)?tasks/)[\w-]+` +
-		`|\bchat\.openai\.com/(?:share|c)/[\w-]+` +
-		`|\bcursor\.com/(?:background-agent\?bcid=|agents/bc-|agents\?id=bc-)` +
-		`|\bapp\.devin\.ai/sessions/\w+` +
-		`|\bjules\.google\.com/(?:task|session)/\w+` +
-		`|\bampcode\.com/threads/t-` +
-		`|\bapp\.warp\.dev/conversation/` +
-		`|\bgemini\.google\.com/share/\w+|\bg\.co/gemini/share/\w+` +
-		`|\bgrok\.com/share/` +
+		`claude\.ai/(?:code/session_|share/|chat/)[\w-]+` +
+		`|chatgpt\.com/(?:share/|c/|codex/(?:cloud/)?tasks/)[\w-]+` +
+		`|chat\.openai\.com/(?:share|c)/[\w-]+` +
+		`|cursor\.com/(?:background-agent\?bcid=|agents/bc-|agents\?id=bc-)` +
+		`|app\.devin\.ai/sessions/\w+` +
+		`|jules\.google\.com/(?:task|session)/\w+` +
+		`|ampcode\.com/threads/t-` +
+		`|app\.warp\.dev/conversation/` +
+		`|gemini\.google\.com/share/\w+|g\.co/gemini/share/\w+` +
+		`|grok\.com/share/` +
 		`)`
 )

@@ -1,6 +1,8 @@
 package engine_test
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -16,6 +18,7 @@ import (
 	"github.com/JadenRazo/llm-lint/internal/engine"
 	"github.com/JadenRazo/llm-lint/internal/findings"
 	"github.com/JadenRazo/llm-lint/internal/rules"
+	"github.com/JadenRazo/llm-lint/internal/testutil"
 
 	_ "github.com/JadenRazo/llm-lint/internal/rules/builtin"
 )
@@ -301,5 +304,25 @@ func TestEngine_E2E_CleanRepo_NoFindings(t *testing.T) {
 		}
 		sort.Strings(ids)
 		t.Errorf("clean repo should have zero findings; got %v", ids)
+	}
+}
+
+func TestRunContext_CanceledScanIsAnError(t *testing.T) {
+	root := testutil.InitRepo(t)
+	testutil.Git(t, root, "commit", "-q", "--allow-empty", "-m", "feat: x")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, noFiles := range []bool{false, true} {
+		cfg, err := config.Load("", root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if noFiles {
+			off := false
+			cfg.Scan.Filesystem = &off
+		}
+		if _, err := engine.New(rules.DefaultRegistry(), cfg).RunContext(ctx, root); !errors.Is(err, context.Canceled) {
+			t.Errorf("without files %v: got %v, want context.Canceled", noFiles, err)
+		}
 	}
 }

@@ -108,8 +108,8 @@ If you want repo guidance for Claude Code, keep a local-only file at
 		},
 		AutoFix: rules.AutoFix{GitignorePatterns: []string{
 			".github/copilot-instructions.md", ".copilotignore", ".github/copilot/",
-			".github/instructions/*.instructions.md", ".github/prompts/*.prompt.md",
-			".github/chatmodes/*.chatmode.md", ".github/agents/*.agent.md",
+			"**/.github/instructions/**/*.instructions.md", "**/.github/prompts/**/*.prompt.md",
+			"**/.github/chatmodes/**/*.chatmode.md", "**/.github/agents/**/*.agent.md",
 		}},
 		Description: "Copilot configuration is editor/agent guidance and is best kept out of production repos unless your team has explicitly opted in.",
 		Remediation: "If unintentional, add the path to .gitignore and `git rm --cached`. If intentional (team-shared Copilot guidance), add the rule ID to your `.llmlint.yaml` exclude list.",

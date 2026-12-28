@@ -106,7 +106,7 @@ For deterministic cleanup, run:
 llm-lint scan --fix
 ```
 
-Auto-fix removes matching boilerplate/comment-marker lines, appends safe ignore patterns to `.gitignore`, untracks local AI/tool files with `git rm --cached` while keeping them in your working tree, and can remove configured trailers or markers from the latest commit message.
+Auto-fix removes matching boilerplate/comment-marker lines, appends safe ignore patterns to `.gitignore`, untracks local AI/tool files with `git rm --cached` while keeping them in your working tree, and can remove configured trailers or markers from the latest commit message. It removes a line only if the line starts with the marker, apart from comment signs and markup. Code or text that mentions one stays, and so does the subject of a commit. Those findings are left for you to fix.
 
 Preview the same plan without changing files, the git index, or history:
 
