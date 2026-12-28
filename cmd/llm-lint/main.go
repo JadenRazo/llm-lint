@@ -166,6 +166,9 @@ func runScan(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	cfg := setup.cfg
+	// Only `scan` reads the pull request: a baseline written from one would
+	// carry entries that go stale as soon as it is merged.
+	setup.eng.WithPullRequestEvent(os.Getenv("GITHUB_EVENT_PATH"))
 
 	// Resolve effective --fail-on: CLI flag wins, then config-file fail_on,
 	// then the default "error" baked into config.Load. Empty flag default

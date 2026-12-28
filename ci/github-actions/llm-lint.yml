@@ -5,6 +5,7 @@
 name: llm-lint
 on:
   pull_request:
+    types: [opened, edited, reopened, synchronize]  # edited: re-check the description
   push:
     branches: [main, master]
 

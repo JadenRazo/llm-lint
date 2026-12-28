@@ -1,7 +1,7 @@
 LLM001  error    claude     CLAUDE.md committed
 LLM002  error    claude     .claude/ directory tracked
 LLM003  error    claude     Co-authored-by: Claude trailer
-LLM004  warning  claude     Claude attribution in commit message
+LLM004  warning  claude     Claude attribution in commit message or pull request
 LLM005  warning  claude     Claude scratchpad / notes file
 LLM006  error    cursor     .cursorrules / .cursor/ tracked
 LLM007  warning  copilot    GitHub Copilot config tracked
