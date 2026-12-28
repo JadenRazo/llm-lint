@@ -117,7 +117,7 @@ process.exit(Number(process.env.FIXTURE_VERIFY_STATUS));
         const verified = f.execute(verifyName);
         assert.equal(verified.status, status, verified.stderr);
         assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.workspace, "observed.json"), "utf8")), {
-            tool: "workflow-verifier", marker: "workflow-platforms", args: ["--version", "0.4.1"],
+            tool: "workflow-verifier", marker: "workflow-platforms", args: ["--version", "0.4.1", "--timeout", "1200"],
             source: "old-tag-package-source",
         });
         assert.equal(fs.readFileSync(path.join(scripts, "verify-published.mjs"), "utf8"), stale);
