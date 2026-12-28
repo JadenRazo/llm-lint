@@ -57,27 +57,21 @@ func LoadPullRequestEvent(path string) (*PullRequest, error) {
 }
 
 // ScanPullRequest applies the enabled trailer and message rules to the title
-// and description. Every line counts as a possible trailer, not only the last
-// paragraph as in a commit: tools append their footer below existing trailers.
+// and description.
 func (s *Scanner) ScanPullRequest(pr *PullRequest) []rules.Match {
 	if pr == nil {
 		return nil
 	}
 	var out []rules.Match
 	check := func(field string, lineNo int, line string) {
-		for _, set := range [][]compiledRule{s.trailerRules, s.messageRules} {
-			for _, cr := range set {
-				if !matchesAny(line, cr.patterns) {
-					continue
-				}
-				out = append(out, rules.Match{
-					Rule:     applySeverity(cr.rule, s.cfg),
-					PRNumber: pr.Number,
-					PRField:  field,
-					Line:     lineNo,
-					Snippet:  prSnippet(line),
-				})
-			}
+		for _, h := range s.findInText([]byte(line), field == PRFieldTitle) {
+			out = append(out, rules.Match{
+				Rule:     h.rule,
+				PRNumber: pr.Number,
+				PRField:  field,
+				Line:     lineNo,
+				Snippet:  prSnippet(line),
+			})
 		}
 	}
 	check(PRFieldTitle, 0, pr.Title)

@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
-	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 
+	"github.com/JadenRazo/llm-lint/internal/gitrepo"
+	"github.com/JadenRazo/llm-lint/internal/match"
 	"github.com/JadenRazo/llm-lint/internal/progress"
 	"github.com/JadenRazo/llm-lint/internal/rules"
 )
@@ -34,52 +34,47 @@ type Result struct {
 }
 
 type Scanner struct {
-	cfg          Config
-	trailerRules []compiledRule
-	messageRules []compiledRule
+	cfg        Config
+	trailers   ruleSet
+	messages   ruleSet
+	identities ruleSet
 }
 
-type compiledRule struct {
-	rule     rules.Rule
-	patterns []*regexp.Regexp
+// ruleSet pairs rules with a matcher in which group i belongs to rules[i].
+type ruleSet struct {
+	rules []rules.Rule
+	lines *match.Lines
 }
 
 func New(allRules map[string]rules.Rule, cfg Config) (*Scanner, error) {
 	s := &Scanner{cfg: cfg}
-	for _, r := range allRules {
-		if !cfg.IsRuleEnabled(r.ID) {
-			continue
-		}
-		switch r.Kind {
-		case rules.KindGitTrailer:
-			cr, err := compileRule(r, r.TrailerPatterns)
-			if err != nil {
-				return nil, err
+	for _, set := range []struct {
+		dst      *ruleSet
+		kind     rules.Kind
+		patterns func(rules.Rule) []string
+	}{
+		{&s.trailers, rules.KindGitTrailer, func(r rules.Rule) []string { return r.TrailerPatterns }},
+		{&s.messages, rules.KindGitMessage, func(r rules.Rule) []string { return r.MessagePatterns }},
+		{&s.identities, rules.KindGitIdentity, func(r rules.Rule) []string { return r.IdentityPatterns }},
+	} {
+		var groups [][]string
+		for _, r := range allRules {
+			if r.Kind != set.kind || !cfg.IsRuleEnabled(r.ID) {
+				continue
 			}
-			s.trailerRules = append(s.trailerRules, cr)
-		case rules.KindGitMessage:
-			cr, err := compileRule(r, r.MessagePatterns)
-			if err != nil {
-				return nil, err
-			}
-			s.messageRules = append(s.messageRules, cr)
+			r.Severity = cfg.EffectiveSeverity(r.ID, r.Severity)
+			set.dst.rules = append(set.dst.rules, r)
+			groups = append(groups, set.patterns(r))
 		}
+		// An invalid pattern is an error: dropping it would disable the rule
+		// without any sign of it.
+		lines, err := match.NewLines(groups)
+		if err != nil {
+			return nil, err
+		}
+		set.dst.lines = lines
 	}
 	return s, nil
-}
-
-// compileRule fails loudly on an invalid pattern: silently dropping it would
-// disable the rule with zero signal, which is a false negative in a linter.
-func compileRule(r rules.Rule, patterns []string) (compiledRule, error) {
-	out := compiledRule{rule: r}
-	for _, p := range patterns {
-		re, err := regexp.Compile(p)
-		if err != nil {
-			return out, fmt.Errorf("rule %s: invalid regex %q: %w", r.ID, p, err)
-		}
-		out.patterns = append(out.patterns, re)
-	}
-	return out, nil
 }
 
 func (s *Scanner) Scan(root string) (*Result, error) {
@@ -95,14 +90,15 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 		return nil, err
 	}
 
-	repo, err := git.PlainOpen(root)
+	repo, err := gitrepo.Open(root)
 	if err != nil {
 		return nil, fmt.Errorf("open repo: %w", err)
 	}
+	defer repo.Close()
 
 	res := &Result{}
 
-	if shallow, err := isShallow(gitDir); err == nil && shallow {
+	if boundary, err := repo.Storer.Shallow(); err == nil && len(boundary) > 0 {
 		res.Shallow = true
 	}
 
@@ -169,7 +165,7 @@ var errStopIter = errors.New("stop")
 // excludedCommits returns the commits the walk must not visit: everything
 // reachable from since, as in `git log since..HEAD`, and the parents missing at
 // the edge of a shallow clone, which the iterator would otherwise fail to load.
-func excludedCommits(ctx context.Context, repo *git.Repository, since *plumbing.Hash) map[plumbing.Hash]bool {
+func excludedCommits(ctx context.Context, repo *gitrepo.Repo, since *plumbing.Hash) map[plumbing.Hash]bool {
 	excluded := map[plumbing.Hash]bool{}
 	if boundary, err := repo.Storer.Shallow(); err == nil {
 		for _, h := range boundary {
@@ -202,85 +198,66 @@ func excludedCommits(ctx context.Context, repo *git.Repository, since *plumbing.
 	return excluded
 }
 
-func (s *Scanner) applyToCommit(c *object.Commit, res *Result) {
-	msg := c.Message
-	trailers := extractTrailers(msg)
-	author := fmt.Sprintf("%s <%s>", c.Author.Name, c.Author.Email)
-	sha := c.Hash.String()
-	subject := firstLine(msg)
-
-	for _, cr := range s.trailerRules {
-		for _, line := range trailers {
-			if matchesAny(line, cr.patterns) {
-				res.Matches = append(res.Matches, rules.Match{
-					Rule:      applySeverity(cr.rule, s.cfg),
-					CommitSHA: sha,
-					CommitMsg: subject,
-					Author:    author,
-					Snippet:   line,
-				})
-				break
-			}
-		}
-	}
-	for _, cr := range s.messageRules {
-		if matchesAny(msg, cr.patterns) {
-			res.Matches = append(res.Matches, rules.Match{
-				Rule:      applySeverity(cr.rule, s.cfg),
-				CommitSHA: sha,
-				CommitMsg: subject,
-				Author:    author,
-			})
-		}
-	}
+// textHit is a line of a message that a trailer or message rule matches.
+type textHit struct {
+	rule rules.Rule
+	line int
+	text string
 }
 
-func applySeverity(r rules.Rule, cfg Config) rules.Rule {
-	r.Severity = cfg.EffectiveSeverity(r.ID, r.Severity)
-	return r
-}
-
-func matchesAny(s string, patterns []*regexp.Regexp) bool {
-	for _, re := range patterns {
-		if re.MatchString(s) {
-			return true
-		}
+// findInText applies the trailer and message rules. Hits of one rule are next to
+// each other, in line order. hasSubject says that the first line is a subject.
+//
+// Every line counts, not only the last paragraph, which is all Git treats as
+// trailers: a squash merge keeps the trailers of each squashed commit in the
+// middle of its message, and tools append a footer below existing trailers.
+func (s *Scanner) findInText(text []byte, hasSubject bool) []textHit {
+	var out []textHit
+	trailers := map[int]int{} // line -> rank of the highest severity reported
+	for _, h := range s.trailers.lines.Find(text) {
+		r := s.trailers.rules[h.Group]
+		trailers[h.Line] = max(trailers[h.Line], r.Severity.Rank())
+		out = append(out, textHit{rule: r, line: h.Line, text: string(h.Text)})
 	}
-	return false
-}
-
-var trailerLineRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*:\s`)
-
-func extractTrailers(msg string) []string {
-	msg = strings.TrimRight(msg, "\n")
-	if msg == "" {
-		return nil
-	}
-	paragraphs := strings.Split(msg, "\n\n")
-	last := paragraphs[len(paragraphs)-1]
-	lines := strings.Split(last, "\n")
-	var out []string
-	allTrailers := true
-	for _, l := range lines {
-		l = strings.TrimRight(l, "\r")
-		if !trailerLineRe.MatchString(l) {
-			allTrailers = false
-			break
+	for _, h := range s.messages.lines.Find(text) {
+		r := s.messages.rules[h.Group]
+		if r.SubjectOnly && (!hasSubject || h.Line > 1) {
+			continue
 		}
-	}
-	if allTrailers && len(paragraphs) > 1 {
-		for _, l := range lines {
-			out = append(out, strings.TrimRight(l, "\r"))
+		if r.YieldToTrailers && trailers[h.Line] >= r.Severity.Rank() {
+			continue
 		}
-		return out
-	}
-	for _, l := range lines {
-		l = strings.TrimRight(l, "\r")
-		if trailerLineRe.MatchString(l) {
-			out = append(out, l)
-		}
+		out = append(out, textHit{rule: r, line: h.Line, text: string(h.Text)})
 	}
 	return out
+}
+
+// applyToCommit reports each rule at most once per commit.
+func (s *Scanner) applyToCommit(c *object.Commit, res *Result) {
+	add := func(r rules.Rule, author, text string) {
+		if n := len(res.Matches); n > 0 && res.Matches[n-1].Rule.ID == r.ID && res.Matches[n-1].CommitSHA == c.Hash.String() {
+			return
+		}
+		res.Matches = append(res.Matches, rules.Match{
+			Rule:      r,
+			CommitSHA: c.Hash.String(),
+			CommitMsg: firstLine(c.Message),
+			Author:    author,
+			Snippet:   strings.TrimRight(text, "\r"),
+		})
+	}
+	for _, h := range s.findInText([]byte(c.Message), true) {
+		add(h.rule, identity(c.Author), h.text)
+	}
+	people := identity(c.Author) + "\n" + identity(c.Committer)
+	for _, h := range s.identities.lines.Find([]byte(people)) {
+		// Name the account that matched, which can be the committer.
+		add(s.identities.rules[h.Group], string(h.Text), string(h.Text))
+	}
+}
+
+func identity(sig object.Signature) string {
+	return fmt.Sprintf("%s <%s>", sig.Name, sig.Email)
 }
 
 func firstLine(msg string) string {
@@ -288,15 +265,4 @@ func firstLine(msg string) string {
 		return msg[:i]
 	}
 	return msg
-}
-
-func isShallow(gitDir string) (bool, error) {
-	st, err := os.Stat(filepath.Join(gitDir, "shallow"))
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return false, nil
-		}
-		return false, err
-	}
-	return st.Size() > 0, nil
 }

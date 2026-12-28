@@ -1,152 +1,122 @@
 package scanner
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/go-git/go-billy/v5/osfs"
-	git "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing/format/gitignore"
+
+	"github.com/JadenRazo/llm-lint/internal/gitrepo"
 )
 
-// gitignoreMatcher wraps a gitignore.Matcher with the metadata we need to
-// translate scanner-relative slash-paths into the path components the matcher
-// expects.
-type gitignoreMatcher struct {
-	m gitignore.Matcher
-}
-
-// loadGitignoreMatcher returns a matcher seeded from the .git/info/exclude file
-// and every .gitignore in the tree rooted at absRoot. Returns nil if absRoot is
-// not a git repository (no .git entry at the root). On read errors we still
-// return a best-effort matcher with whatever patterns we did parse — failing
-// open is preferable to crashing the scan over a malformed .gitignore.
-func loadGitignoreMatcher(absRoot string) *gitignoreMatcher {
-	if _, err := os.Stat(filepath.Join(absRoot, ".git")); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return nil
-	}
-
-	fs := osfs.New(absRoot)
-	patterns, _ := gitignore.ReadPatterns(fs, nil)
-	if len(patterns) == 0 {
-		return nil
-	}
-	return &gitignoreMatcher{m: gitignore.NewMatcher(patterns)}
-}
-
-// match reports whether the given repo-relative slash-path is ignored by
-// any in-tree .gitignore. Match decisions follow git's own precedence
-// (later patterns override earlier ones, including negations).
+// ignoreFilter decides which paths of a working tree a scan skips because of
+// .gitignore. Git applies ignore rules to untracked files only: a file that was
+// tracked first, or force-added, still ships with the repository. So a tracked
+// path is always scanned, and only the others are compared with the patterns.
 //
-// The matcher only consults .gitignore files in the working tree. Git itself
-// keeps publishing a file that was tracked before (or force-added despite) its
-// ignore entry, so callers must pair this with trackedIgnored before treating
-// a match as "not shipped".
-func (g *gitignoreMatcher) match(relSlash string, isDir bool) bool {
-	if g == nil || relSlash == "" || relSlash == "." {
-		return false
-	}
-	parts := strings.Split(relSlash, "/")
-	return g.m.Match(parts, isDir)
-}
-
-// trackedIgnored records index entries that .gitignore would otherwise hide.
-// Ignore rules only apply to untracked files, so these still ship with the
-// repository and have to be scanned. The zero value (and nil) means "none".
-type trackedIgnored struct {
+// That order also makes a clean checkout cheap. Reading the patterns takes a
+// walk of the whole tree, so it waits until there is an untracked path to
+// compare.
+//
+// The nil filter skips nothing. It is safe for concurrent use.
+type ignoreFilter struct {
+	// files holds every path in the git index and dirs every directory above
+	// one. Both are empty if the index cannot be read (no commits yet,
+	// unsupported extension); the scan then relies on .gitignore alone.
 	files map[string]struct{}
-	// dirs holds every ancestor of a file in files: the walk must descend
-	// into them even when the directory itself is ignored.
-	dirs map[string]struct{}
-	// ignoredDirs is the subset of dirs that .gitignore matches. Descending
-	// into one exposes untracked siblings, which must stay skipped.
-	ignoredDirs map[string]struct{}
+	dirs  map[string]struct{}
+
+	patterns func() gitignore.Matcher
+	// ignoredDirs caches whether a directory, or one above it, is ignored.
+	ignoredDirs sync.Map // string -> bool
 }
 
-// loadTrackedIgnored compares the git index with the ignore matcher. If the
-// index cannot be read (no repository, no commits yet, unsupported index
-// extension) it returns nil and the scan falls back to .gitignore alone.
-func loadTrackedIgnored(absRoot string, gi *gitignoreMatcher) *trackedIgnored {
-	if gi == nil {
+// newIgnoreFilter returns nil if absRoot is not the top of a git checkout.
+func newIgnoreFilter(absRoot string) *ignoreFilter {
+	if _, err := os.Stat(filepath.Join(absRoot, ".git")); err != nil {
 		return nil
 	}
-	repo, err := git.PlainOpenWithOptions(absRoot, &git.PlainOpenOptions{EnableDotGitCommonDir: true})
+	f := &ignoreFilter{
+		files: map[string]struct{}{},
+		dirs:  map[string]struct{}{},
+		patterns: sync.OnceValue(func() gitignore.Matcher {
+			// On a read error this keeps the patterns parsed so far: scanning
+			// too much beats failing over a malformed .gitignore.
+			patterns, _ := gitignore.ReadPatterns(osfs.New(absRoot), nil)
+			return gitignore.NewMatcher(patterns)
+		}),
+	}
+	f.loadIndex(absRoot)
+	return f
+}
+
+func (f *ignoreFilter) loadIndex(absRoot string) {
+	repo, err := gitrepo.Open(absRoot)
 	if err != nil {
-		return nil
+		return
 	}
+	defer repo.Close()
 	idx, err := repo.Storer.Index()
 	if err != nil {
-		return nil
-	}
-
-	t := &trackedIgnored{
-		files:       map[string]struct{}{},
-		dirs:        map[string]struct{}{},
-		ignoredDirs: map[string]struct{}{},
+		return
 	}
 	for _, e := range idx.Entries {
-		ancestors := parentDirs(e.Name)
-		ignored := gi.match(e.Name, false)
-		for _, dir := range ancestors {
-			if gi.match(dir, true) {
-				ignored = true
-				t.ignoredDirs[dir] = struct{}{}
+		f.files[e.Name] = struct{}{}
+		// Entries are sorted, so the nearest known directory ends the climb.
+		for dir := parentDir(e.Name); dir != ""; dir = parentDir(dir) {
+			if _, known := f.dirs[dir]; known {
+				break
 			}
-		}
-		if !ignored {
-			continue
-		}
-		t.files[e.Name] = struct{}{}
-		for _, dir := range ancestors {
-			t.dirs[dir] = struct{}{}
+			f.dirs[dir] = struct{}{}
 		}
 	}
-	return t
 }
 
-func (t *trackedIgnored) hasFile(relSlash string) bool {
-	if t == nil {
+// skipDir reports whether the walk can prune a directory. One that holds a
+// tracked file is always entered.
+func (f *ignoreFilter) skipDir(rel string) bool {
+	if f == nil || rel == "." {
 		return false
 	}
-	_, ok := t.files[relSlash]
-	return ok
-}
-
-func (t *trackedIgnored) keepDir(relSlash string) bool {
-	if t == nil {
+	if _, tracked := f.dirs[rel]; tracked {
 		return false
 	}
-	_, ok := t.dirs[relSlash]
-	return ok
+	return f.dirIgnored(rel)
 }
 
-// underIgnoredDir reports whether relSlash sits below an ignored directory the
-// walk only entered because of a tracked sibling.
-func (t *trackedIgnored) underIgnoredDir(relSlash string) bool {
-	if t == nil || len(t.ignoredDirs) == 0 {
+func (f *ignoreFilter) skipFile(rel string) bool {
+	if f == nil {
 		return false
 	}
-	for _, dir := range parentDirs(relSlash) {
-		if _, ok := t.ignoredDirs[dir]; ok {
-			return true
-		}
+	if _, tracked := f.files[rel]; tracked {
+		return false
 	}
-	return false
+	// The walk enters an ignored directory for its tracked files. That must not
+	// expose the untracked files next to them.
+	return f.dirIgnored(parentDir(rel)) || f.patterns().Match(strings.Split(rel, "/"), false)
 }
 
-// parentDirs returns every ancestor directory of a slash-separated path,
-// outermost first: "a/b/c.txt" yields "a", "a/b".
-func parentDirs(relSlash string) []string {
-	var out []string
-	for i := range relSlash {
-		if relSlash[i] == '/' {
-			out = append(out, relSlash[:i])
-		}
+func (f *ignoreFilter) dirIgnored(rel string) bool {
+	if rel == "" {
+		return false
 	}
-	return out
+	if known, ok := f.ignoredDirs.Load(rel); ok {
+		return known.(bool)
+	}
+	ignored := f.dirIgnored(parentDir(rel)) || f.patterns().Match(strings.Split(rel, "/"), true)
+	f.ignoredDirs.Store(rel, ignored)
+	return ignored
+}
+
+// parentDir returns the directory above a slash-separated path, or "" at the
+// top.
+func parentDir(rel string) string {
+	i := strings.LastIndexByte(rel, '/')
+	if i < 0 {
+		return ""
+	}
+	return rel[:i]
 }

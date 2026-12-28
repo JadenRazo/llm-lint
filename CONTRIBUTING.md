@@ -58,7 +58,9 @@ and review the golden diffs as carefully as code.
 4. Write `Description` and `Remediation` strings; remediation must be
    concrete and actionable (commands, file paths, settings keys).
 5. Add a fixture under `testdata/` and a table-driven test in the matching
-   `_test.go`.
+   `_test.go`. Include near-misses, such as people who share a tool's name.
+   Every text pattern needs a fixed word of three or more characters; a test
+   checks this, because a pattern without one runs on every line of every file.
 6. `go test ./...` must pass before opening a PR.
 
 ### Rule-ID stability policy
@@ -79,6 +81,8 @@ cmd/llm-lint/  →  internal/engine/  →  internal/scanner/    (filesystem walk
                                   ↳   internal/gitscan/     (commit history and pull request text + trailer/message rules)
                                   ↳   internal/report/      (human / json / sarif / github)
 internal/rules/     — rule definitions, registered via init()
+internal/match/     — finds the lines and paths that rules match
+internal/gitrepo/   — opens repositories, linked worktrees and shared clones
 internal/config/    — .llmlint.yaml schema + override resolution
 internal/baseline/  — accepted-findings snapshots + stable fingerprints
 internal/fixer/     — --fix / --fix-preview (files, .gitignore, index, commit messages)

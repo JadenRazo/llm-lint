@@ -119,10 +119,11 @@ func ApplyWithOptions(ctx context.Context, root string, fs []findings.Finding, a
 	summary.CommitLinesRemoved = commitLinesRemoved
 	summary.Unfixable += unfixable
 
-	changedContent, removed, err := removeContentLines(absRoot, contentTargets, opts.Preview)
+	changedContent, removed, kept, err := removeContentLines(absRoot, contentTargets, opts.Preview)
 	if err != nil {
 		return summary, err
 	}
+	summary.Unfixable += kept
 	summary.FilesChanged += changedContent
 	summary.LinesRemoved += removed
 
@@ -144,16 +145,18 @@ func ApplyWithOptions(ctx context.Context, root string, fs []findings.Finding, a
 	return summary, nil
 }
 
-func removeContentLines(root string, targets map[string]map[int][]rules.Rule, preview bool) (int, int, error) {
-	var changedFiles, removedLines int
+// removeContentLines returns how many files changed, how many lines were
+// removed, and how many findings stay because their line holds more than a marker.
+func removeContentLines(root string, targets map[string]map[int][]rules.Rule, preview bool) (int, int, int, error) {
+	var changedFiles, removedLines, kept int
 	for rel, byLine := range targets {
 		if !safeRel(rel) {
-			return changedFiles, removedLines, fmt.Errorf("unsafe path %q", rel)
+			return changedFiles, removedLines, kept, fmt.Errorf("unsafe path %q", rel)
 		}
 		path := filepath.Join(root, filepath.FromSlash(rel))
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return changedFiles, removedLines, err
+			return changedFiles, removedLines, kept, err
 		}
 		lines := splitLines(data)
 		var out [][]byte
@@ -165,6 +168,7 @@ func removeContentLines(root string, targets map[string]map[int][]rules.Rule, pr
 				removedLines++
 				continue
 			}
+			kept += len(byLine[lineNo])
 			out = append(out, line)
 		}
 		if changed {
@@ -173,12 +177,12 @@ func removeContentLines(root string, targets map[string]map[int][]rules.Rule, pr
 				continue
 			}
 			if err := os.WriteFile(path, bytes.Join(out, nil), 0o644); err != nil {
-				return changedFiles, removedLines, err
+				return changedFiles, removedLines, kept, err
 			}
 			changedFiles++
 		}
 	}
-	return changedFiles, removedLines, nil
+	return changedFiles, removedLines, kept, nil
 }
 
 // dropShallowBoundary removes targets at the edge of a shallow clone and returns
@@ -363,8 +367,9 @@ func cleanCommitMessage(msg string, rs []rules.Rule) (string, int) {
 	lines := strings.Split(msg, "\n")
 	out := make([]string, 0, len(lines))
 	removed := 0
-	for _, line := range lines {
-		if shouldRemoveCommitLine(line, rs) {
+	for i, line := range lines {
+		// Without its subject, the first line of the body would become one.
+		if i > 0 && shouldRemoveCommitLine(line, rs) {
 			removed++
 			continue
 		}
@@ -377,15 +382,26 @@ func cleanCommitMessage(msg string, rs []rules.Rule) (string, int) {
 	return cleaned, removed
 }
 
+// commitMarkStart matches what can come before a marker on a line of its own.
+var commitMarkStart = regexp.MustCompile(`(?i)^(?:<[^>\n]*>|[^\p{L}\p{N}\n"'\x60])*(?:this (?:pr|pull request|commit|change) (?:was|is) )?`)
+
 func shouldRemoveCommitLine(line string, rs []rules.Rule) bool {
 	line = strings.TrimRight(line, "\r")
+	start := len(commitMarkStart.FindString(line))
+	if !balanced(line, "[", "]") || !balanced(line, "(", ")") {
+		return false // a wrapped footer: the rest of it is on the next line
+	}
 	for _, r := range rs {
 		patterns := r.MessagePatterns
 		if r.Kind == rules.KindGitTrailer {
 			patterns = r.TrailerPatterns
 		}
 		for _, p := range patterns {
-			if re := cachedRegexp(p); re != nil && re.MatchString(line) {
+			re := cachedRegexp(p)
+			if re == nil {
+				continue
+			}
+			if loc := re.FindStringIndex(line); loc != nil && loc[0] <= start {
 				return true
 			}
 		}
@@ -581,19 +597,46 @@ func lenCommitTargets(targets map[string][]rules.Rule) int {
 	return n
 }
 
+var (
+	// contentMarkStart matches one comment opener, or a quote or list sign, and
+	// emphasis or emoji after it. Other punctuation in front is code.
+	contentMarkStart = regexp.MustCompile(`^[\s>]*(?://[/!]*|/\*[*!]*|\*+|#+|;+|--+|<!--+|%+|[-+])?(?:[\s*_~#]|[^\p{L}\p{N}\x00-\x7F])*`)
+	// codeAfterMark matches what a line of a comment or a paragraph does not
+	// hold: the end of a string or a tag, code after a block comment, or a
+	// backslash that joins the next line.
+	codeAfterMark  = regexp.MustCompile(`["\x60]|'\s*[;,)\]}+]|'''|</|(?:\*/|-->)\s*\S|\\\s*$`)
+	startsWithWord = regexp.MustCompile(`^[\p{L}\p{N}]`)
+)
+
+// shouldRemoveLine reports whether the marker is all there is on the line. A
+// line of code that mentions a marker has to stay, and so does a line that
+// opens or closes a comment that goes on.
 func shouldRemoveLine(line []byte, rs []rules.Rule) bool {
 	if len(rs) == 0 {
 		return false
 	}
 	line = bytes.TrimRight(line, "\r\n")
+	start := len(contentMarkStart.Find(line))
+	if !startsWithWord.Match(line[start:]) || codeAfterMark.Match(line) ||
+		!balanced(string(line), "/*", "*/") || !balanced(string(line), "<!--", "-->") {
+		return false
+	}
 	for _, r := range rs {
 		for _, p := range r.ContentPatterns {
-			if re := cachedRegexp(p); re != nil && re.Match(line) {
+			re := cachedRegexp(p)
+			if re == nil {
+				continue
+			}
+			if loc := re.FindIndex(line); loc != nil && loc[0] <= start {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+func balanced(s, open, end string) bool {
+	return strings.Count(s, open) == strings.Count(s, end)
 }
 
 func splitLines(data []byte) [][]byte {

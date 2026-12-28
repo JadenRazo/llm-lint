@@ -33,9 +33,10 @@ const (
 	// DefaultPath is where Save writes and Load reads when no path is given.
 	DefaultPath = ".llmlint-baseline.yaml"
 
-	locFile    = "file"
-	locTrailer = "git_trailer"
-	locMessage = "git_message"
+	locFile     = "file"
+	locTrailer  = "git_trailer"
+	locMessage  = "git_message"
+	locIdentity = "git_identity"
 )
 
 // Document is the on-disk shape.
@@ -52,7 +53,7 @@ type Document struct {
 type Entry struct {
 	Rule        string `json:"rule"`
 	Fingerprint string `json:"fingerprint"`
-	Location    string `json:"location"` // file | git_trailer | git_message
+	Location    string `json:"location"` // file | git_trailer | git_message | git_identity
 	Path        string `json:"path,omitempty"`
 	Line        int    `json:"line,omitempty"`
 	SHA         string `json:"sha,omitempty"`
@@ -235,7 +236,7 @@ func BuildEntries(fs []findings.Finding, opts BuildOptions) []Entry {
 			if opts.IncludeSnippets {
 				e.Snippet = f.Location.Snippet
 			}
-		case locTrailer, locMessage:
+		case locTrailer, locMessage, locIdentity:
 			e.SHA = f.Location.CommitSHA
 			if opts.IncludeSnippets {
 				e.Message = f.Location.Snippet

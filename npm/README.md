@@ -26,7 +26,7 @@ llm-lint scan --fail-on error
 | `LLM005` | warning | `CLAUDE_NOTES.md`, `.claude.local.md`, etc. |
 | `LLM006` | error | `.cursorrules`, `.cursor/`, `.cursorignore` |
 | `LLM007` | warning | `.github/copilot-instructions.md` |
-| `LLM008` – `LLM016` | various | Aider, Continue, Codeium, Windsurf, MCP configs, refusal text, AI markers, `Claude-Session:` trailers |
+| `LLM008` – `LLM026` | various | Files of Aider, Gemini, Codex, Windsurf and other tools, their commit trailers, footers and session links, commits authored by agents, text pasted from AI chats |
 
 Run `llm-lint rules` for the full list, or `llm-lint rules show LLM003` for any rule's full description and remediation.
 

@@ -215,3 +215,33 @@ func contains_(haystack []string, needle string) bool {
 	}
 	return false
 }
+
+// Reading packed blobs from several goroutines through one repository returned
+// garbage, so in a cloned repository most files counted as unreadable and the
+// content rules did not run on them.
+func TestScanIndex_ReadsPackedObjects(t *testing.T) {
+	root := testutil.InitRepo(t)
+	const files = 4 * 128
+	for i := range files {
+		body := strings.Repeat("line "+testutil.Itoa(i)+"\n", 50) + "as an AI language model\n"
+		if err := os.WriteFile(filepath.Join(root, "f"+testutil.Itoa(i)+".txt"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testutil.Git(t, root, "add", ".")
+	testutil.Git(t, root, "commit", "-qm", "files")
+	testutil.Git(t, root, "repack", "-adq")
+	testutil.Git(t, root, "prune-packed", "-q")
+
+	s, err := scanner.New(&testCfg{}, rules.DefaultRegistry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches, stats, err := s.ScanIndex(context.Background(), root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.FilesUnreadable != 0 || len(matches) != files {
+		t.Errorf("got %d findings and %d unreadable files; want %d and 0", len(matches), stats.FilesUnreadable, files)
+	}
+}

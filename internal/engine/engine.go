@@ -79,52 +79,45 @@ func (e *Engine) RunContext(ctx context.Context, root string) (*Result, error) {
 		defer e.prog.Done()
 	}
 
-	if e.cfg.FilesystemEnabled() {
-		s, err := scanner.New(e.cfg, e.allRules)
-		if err != nil {
-			return nil, fmt.Errorf("scanner init: %w", err)
-		}
-		if e.prog != nil {
-			e.prog.Phase("files")
-		}
-		var (
-			matches []rules.Match
-			stats   scanner.Stats
-		)
-		if e.cfg.StagedOnly() {
-			matches, stats, err = s.ScanIndex(ctx, root, e.prog)
-		} else {
-			matches, stats, err = s.ScanWithProgress(ctx, root, e.prog)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("scan: %w", err)
-		}
-		for _, m := range matches {
-			res.Findings = append(res.Findings, findings.FromMatch(m))
-		}
-		res.FilesScanned = stats.FilesScanned
-		res.FilesWalked = stats.FilesWalked
-		res.BytesRead = stats.BytesRead
-		res.FilesUnreadable = stats.FilesUnreadable
-	}
-
-	if e.cfg.GitEnabled() && !e.cfg.StagedOnly() {
+	// The two scans read different things, so they run side by side.
+	historyCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	history := make(chan historyResult, 1)
+	scanHistory := e.cfg.GitEnabled() && !e.cfg.StagedOnly()
+	if scanHistory {
 		gs, err := gitscan.New(e.allRules, e.cfg)
 		if err != nil {
 			return nil, fmt.Errorf("gitscan init: %w", err)
 		}
+		go func() {
+			r, err := gs.ScanWithProgress(historyCtx, root, e.prog)
+			history <- historyResult{r, err}
+		}()
+	}
+
+	if e.cfg.FilesystemEnabled() {
+		if err := e.scanFiles(ctx, root, res); err != nil {
+			if scanHistory {
+				cancel()
+				<-history
+			}
+			return nil, err
+		}
+	}
+
+	if scanHistory {
 		if e.prog != nil {
 			e.prog.Phase("git")
 		}
-		gres, err := gs.ScanWithProgress(ctx, root, e.prog)
-		if err != nil {
+		h := <-history
+		if h.err != nil {
 			res.GitSkipped = true
-			res.GitSkippedNote = err.Error()
+			res.GitSkippedNote = h.err.Error()
 		} else {
-			res.GitShallow = gres.Shallow
-			res.CommitsScanned = gres.CommitsScanned
-			res.SinceUnresolved = gres.SinceUnresolved
-			for _, m := range gres.Matches {
+			res.GitShallow = h.res.Shallow
+			res.CommitsScanned = h.res.CommitsScanned
+			res.SinceUnresolved = h.res.SinceUnresolved
+			for _, m := range h.res.Matches {
 				res.Findings = append(res.Findings, findings.FromMatch(m))
 			}
 		}
@@ -153,9 +146,45 @@ func (e *Engine) RunContext(ctx context.Context, root string) (*Result, error) {
 		}
 	}
 
+	// A canceled scan has not seen everything, so it must not pass as clean.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	res.Summary = findings.Summarize(res.Findings)
 	res.DurationMS = time.Since(start).Milliseconds()
 	return res, nil
+}
+
+type historyResult struct {
+	res *gitscan.Result
+	err error
+}
+
+func (e *Engine) scanFiles(ctx context.Context, root string, res *Result) error {
+	s, err := scanner.New(e.cfg, e.allRules)
+	if err != nil {
+		return fmt.Errorf("scanner init: %w", err)
+	}
+	if e.prog != nil {
+		e.prog.Phase("files")
+	}
+	scan := s.ScanWithProgress
+	if e.cfg.StagedOnly() {
+		scan = s.ScanIndex
+	}
+	matches, stats, err := scan(ctx, root, e.prog)
+	if err != nil {
+		return fmt.Errorf("scan: %w", err)
+	}
+	for _, m := range matches {
+		res.Findings = append(res.Findings, findings.FromMatch(m))
+	}
+	res.FilesScanned = stats.FilesScanned
+	res.FilesWalked = stats.FilesWalked
+	res.BytesRead = stats.BytesRead
+	res.FilesUnreadable = stats.FilesUnreadable
+	return nil
 }
 
 // scanPullRequest checks the text of the pull request in the event payload. An

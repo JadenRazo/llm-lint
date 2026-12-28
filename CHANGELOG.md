@@ -7,13 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Rules for more places where AI tools leave a mark. All are warnings except
+  `LLM025`, which is info:
+  - `LLM017`, `LLM018`, `LLM019`: files of Gemini CLI, Codex and nineteen
+    other tools. `AGENTS.md` and `.agents/` are shared formats and are not reported.
+  - `LLM020`: `Assisted-by:`, `Generated-by:` and `Made-with:` trailers that name
+    an AI tool.
+  - `LLM021`: session trailers of Copilot, Amp, Replit and Lovable.
+  - `LLM022`, `LLM023`: footers and chat or session links in commit messages.
+    In GitHub Actions, `LLM020` to `LLM023` also check pull request text.
+  - `LLM024`: commits whose author or committer is an AI agent.
+  - `LLM025`: agent branch names in the subject of a merge commit.
+  - `LLM026`: citation markup, tracking parameters and share links left in text
+    pasted from an AI chat.
+- Categories `gemini` and `codex`.
+- `LLM003` reports the `claude[bot]` app, and trailers without angle brackets.
+  `LLM012` recognizes about twenty more agents. `LLM005`, `LLM006`, `LLM007`,
+  `LLM013` and `LLM014` cover more file names and phrases.
+
+### Fixed
+
+- Trailers anywhere in a commit message are reported. Only the last paragraph
+  was read, so the trailers of squashed commits passed.
+- History is scanned in linked worktrees and in clones made with `--shared` or
+  `--reference`. A linked worktree reported zero commits and no findings.
+- `--staged-only`, which the pre-commit hook uses, reads packed files. In a
+  cloned repository most of them counted as unreadable, so content rules did not
+  run on them.
+- Path rules apply to symlinks, such as a `CLAUDE.md` that points to
+  `AGENTS.md`, and to files over 5 MB.
+- `--fix` removes a line only if it starts with the marker, apart from comment
+  signs and markup, and never one that opens or closes a longer comment. It could delete a line of code that mentions a marker, or the
+  subject of a commit.
+- A canceled scan exits with an error. A canceled history scan passed as clean.
+- `LLM003` no longer reports people named Claude who work at Anthropic.
+- `LLM012` no longer reports everyone with an `openai.com`, `cursor.com` or
+  `aider.chat` address, only the addresses that the tools commit with.
+
 ### Changed
 
+- Scans are faster. One pass over a file finds the lines that could match, and
+  only those reach the regular expressions. Files and history are scanned side
+  by side.
+- `bytes_read` in JSON output no longer includes the rest of a binary file after
+  the part that identifies it as binary. `--staged-only` still reads such files whole.
 - The README demo is now built from a real release binary in a disposable
   example repository, and shows one check running locally and in CI. A
   separate `demo-media` workflow rebuilds it after each stable release and
   publishes it to the `demo-media` branch, which is where the README image now
-  comes from. The CLI is unchanged.
+  comes from. The CLI is unchanged by this.
+
+The new rules and fixes can surface findings in repositories that passed on
+0.5.0. Use `llm-lint baseline create` to accept existing ones.
 
 ## [0.6.0] - 2026-12-28
 

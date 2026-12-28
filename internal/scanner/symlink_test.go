@@ -10,6 +10,7 @@ import (
 	"github.com/JadenRazo/llm-lint/internal/scanner"
 
 	_ "github.com/JadenRazo/llm-lint/internal/rules/builtin"
+	"github.com/JadenRazo/llm-lint/internal/testutil"
 )
 
 func TestScanner_DotGitSymlinkSkipped(t *testing.T) {
@@ -58,9 +59,7 @@ func TestScanner_RegularFileSymlink_FiresPathRuleOnAlias(t *testing.T) {
 	root := t.TempDir()
 
 	// A real file at "real-notes.md" plus a symlink "CLAUDE.md" pointing to it.
-	// The walker reports the symlink with its own path, so LLM001 fires on the
-	// alias path. Documenting this behavior so a regression that follows symlinks
-	// (and would scan the target name instead) shows up here.
+	// The repository publishes a CLAUDE.md, so LLM001 fires on the alias.
 	if err := os.WriteFile(filepath.Join(root, "real-notes.md"), []byte("notes\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -77,14 +76,23 @@ func TestScanner_RegularFileSymlink_FiresPathRuleOnAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Either the symlink is followed (and CLAUDE.md fires) or it is skipped
-	// (Mode().IsRegular() returns false). Both are acceptable; we just assert
-	// the scanner doesn't panic and doesn't fire on real-notes.md (which is
-	// not a CLAUDE.md path).
-	for _, m := range matches {
-		if m.Rule.ID == "LLM001" && m.Path == "real-notes.md" {
-			t.Errorf("LLM001 must not match the symlink target's real path: %v", m)
-		}
+	if got := matchIDsByPath(matches); len(got) != 1 || got[0] != "LLM001:CLAUDE.md" {
+		t.Errorf("want LLM001 on the alias only; got %v", got)
+	}
+}
+
+func TestScanIndex_SymlinkGetsPathRules(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks unreliable on Windows")
+	}
+	root := testutil.InitRepo(t)
+	writeAndStage(t, root, "AGENTS.md", "guide\n")
+	if err := os.Symlink("AGENTS.md", filepath.Join(root, "CLAUDE.md")); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Git(t, root, "add", "CLAUDE.md")
+	if got := matchIDsByPath(runIndex(t, root, &testCfg{})); len(got) != 1 || got[0] != "LLM001:CLAUDE.md" {
+		t.Errorf("want LLM001 on the alias only; got %v", got)
 	}
 }
 

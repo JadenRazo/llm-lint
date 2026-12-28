@@ -3,6 +3,7 @@ package scanner_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/JadenRazo/llm-lint/internal/rules"
@@ -212,5 +213,31 @@ func TestScanner_Gitignore_TrackedFileHonorsConfigIgnore(t *testing.T) {
 	}
 	if len(matches) != 0 {
 		t.Errorf("config-ignored file must not be flagged; got %v", matchIDsByPath(matches))
+	}
+}
+
+// Entering an ignored directory for its tracked file must not expose the
+// untracked files around it, at any depth.
+func TestScanner_Gitignore_UntrackedSiblingsStaySkipped(t *testing.T) {
+	root := testutil.InitRepo(t)
+	writeFiles(t, root, map[string]string{
+		".gitignore":               "/build/\n",
+		"build/CLAUDE.md":          "tracked\n",
+		"build/GEMINI.md":          "untracked\n",
+		"build/sub/.cursorrules":   "untracked\n",
+		"build/sub/deep/CLAUDE.md": "tracked\n",
+	})
+	testutil.Git(t, root, "add", "-f", ".gitignore", "build/CLAUDE.md", "build/sub/deep/CLAUDE.md")
+	s, err := scanner.New(&testCfg{}, rules.DefaultRegistry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches, _, err := s.Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(matchIDsByPath(matches), " ")
+	if want := "LLM001:build/CLAUDE.md LLM001:build/sub/deep/CLAUDE.md"; got != want {
+		t.Errorf("got %s want %s", got, want)
 	}
 }

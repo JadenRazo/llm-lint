@@ -77,6 +77,18 @@ func TestFingerprint_TrailerByCommit(t *testing.T) {
 	}
 }
 
+func TestIdentityFindingsCanBeBaselined(t *testing.T) {
+	f := findings.Finding{RuleID: "LLM024", Location: findings.Location{Kind: findings.LocCommit, CommitSHA: "abc"}}
+	entries := baseline.BuildEntries([]findings.Finding{f}, baseline.BuildOptions{})
+	if len(entries) != 1 || entries[0].Location != "git_identity" || entries[0].SHA != "abc" {
+		t.Fatalf("got %+v", entries)
+	}
+	fs := []findings.Finding{f}
+	if stats := baseline.Apply(fs, &baseline.Document{Entries: entries}); stats.Matched != 1 || !fs[0].Baselined {
+		t.Errorf("entry does not match its own finding: %+v", stats)
+	}
+}
+
 func TestFingerprint_UnknownRuleEmpty(t *testing.T) {
 	f := findings.Finding{RuleID: "LLM999"}
 	if got := baseline.Fingerprint(f); got != "" {
