@@ -65,19 +65,20 @@ func (s *Scanner) ScanPullRequest(pr *PullRequest) []rules.Match {
 	}
 	var out []rules.Match
 	check := func(field string, lineNo int, line string) {
-		for _, set := range [][]compiledRule{s.trailerRules, s.messageRules} {
-			for _, cr := range set {
-				if !matchesAny(line, cr.patterns) {
-					continue
-				}
-				out = append(out, rules.Match{
-					Rule:     applySeverity(cr.rule, s.cfg),
-					PRNumber: pr.Number,
-					PRField:  field,
-					Line:     lineNo,
-					Snippet:  prSnippet(line),
-				})
-			}
+		// As in a commit, a line that a trailer rule reports is not reported
+		// again by a message rule.
+		set, hits := s.trailers, s.trailers.lines.Find([]byte(line))
+		if len(hits) == 0 {
+			set, hits = s.messages, s.messages.lines.Find([]byte(line))
+		}
+		for _, h := range hits {
+			out = append(out, rules.Match{
+				Rule:     set.rules[h.Group],
+				PRNumber: pr.Number,
+				PRField:  field,
+				Line:     lineNo,
+				Snippet:  prSnippet(line),
+			})
 		}
 	}
 	check(PRFieldTitle, 0, pr.Title)

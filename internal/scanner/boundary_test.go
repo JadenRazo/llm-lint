@@ -1,6 +1,7 @@
 package scanner_test
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,12 +13,11 @@ import (
 	_ "github.com/JadenRazo/llm-lint/internal/rules/builtin"
 )
 
-// scanner.go pins maxFileSize=5MB and maxContentSize=2MB. These boundaries
-// matter: a regression that drops them would degrade content-rule coverage
-// silently; a regression that raises them could blow up scan time on huge files.
+// scanner.go pins maxContentSize=2MB. The boundary matters: a regression that
+// lowers it would degrade content-rule coverage silently; one that raises it
+// could blow up scan time on huge files.
 const (
 	mb            = 1024 * 1024
-	maxFileBytes  = 5 * mb
 	maxContent    = 2 * mb
 	refusalString = "as an AI language model"
 )
@@ -33,61 +33,26 @@ func writeFile(t *testing.T, root, rel string, data []byte) {
 	}
 }
 
-func TestScanner_FileSizeBoundary_LargeFileSkipped(t *testing.T) {
+// A path rule needs only the name. Chat logs such as .aider.chat.history.md grow
+// past any size limit, and used to escape because of it.
+func TestScanner_PathRulesApplyToFilesOfAnySize(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
+	writeFile(t, root, ".aider.chat.history.md", bytes.Repeat([]byte{'a'}, 6*mb))
 
-	// CLAUDE.md just over maxFileSize: should be entirely skipped (path rule
-	// won't fire either, since the walker bails before recording).
-	big := make([]byte, maxFileBytes+1)
-	for i := range big {
-		big[i] = 'a'
-	}
-	writeFile(t, root, "CLAUDE.md", big)
-
-	cfg := &testCfg{}
-	s, err := scanner.New(cfg, rules.DefaultRegistry())
+	s, err := scanner.New(&testCfg{}, rules.DefaultRegistry())
 	if err != nil {
 		t.Fatal(err)
 	}
-	matches, _, err := s.Scan(root)
+	matches, stats, err := s.Scan(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range matches {
-		if m.Rule.ID == "LLM001" {
-			t.Errorf("CLAUDE.md > maxFileSize must be skipped entirely; got match %v", m)
-		}
+	if !hasRule(matches, "LLM008") {
+		t.Errorf("want LLM008 on a 6 MB file; got %v", matchIDsByPath(matches))
 	}
-}
-
-func TestScanner_FileSizeBoundary_ExactlyAtMaxFileSize(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-
-	exact := make([]byte, maxFileBytes)
-	for i := range exact {
-		exact[i] = 'a'
-	}
-	writeFile(t, root, "CLAUDE.md", exact)
-
-	cfg := &testCfg{}
-	s, err := scanner.New(cfg, rules.DefaultRegistry())
-	if err != nil {
-		t.Fatal(err)
-	}
-	matches, _, err := s.Scan(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hit := false
-	for _, m := range matches {
-		if m.Rule.ID == "LLM001" {
-			hit = true
-		}
-	}
-	if !hit {
-		t.Error("CLAUDE.md at exactly maxFileSize should still match the path rule")
+	if stats.BytesRead != 0 {
+		t.Errorf("read %d bytes of a file over the content limit", stats.BytesRead)
 	}
 }
 

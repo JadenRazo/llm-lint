@@ -14,3 +14,13 @@ LLM013  info     generic    AI refusal/boilerplate string in source
 LLM014  info     generic    AI generation marker in comment
 LLM015  info     claude     claude-code MCP referenced in .mcp.json
 LLM016  error    claude     Claude-Session trailer
+LLM017  warning  gemini     Gemini CLI files tracked
+LLM018  warning  codex      Codex files tracked
+LLM019  warning  generic    Files of another AI coding tool tracked
+LLM020  warning  generic    Trailer crediting an AI tool
+LLM021  warning  generic    AI tool session trailer
+LLM022  warning  generic    AI tool footer in commit message
+LLM023  warning  generic    AI chat or agent session link in commit message
+LLM024  warning  generic    Commit authored by an AI agent
+LLM025  info     generic    Agent branch name in merge commit
+LLM026  warning  generic    Text pasted from an AI chat

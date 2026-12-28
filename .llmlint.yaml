@@ -24,3 +24,5 @@ rules:
     enabled: false
   LLM014:
     enabled: false
+  LLM026:
+    enabled: false

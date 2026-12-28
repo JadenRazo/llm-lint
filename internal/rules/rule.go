@@ -35,6 +35,8 @@ const (
 	CatContinue Category = "continue"
 	CatCodeium  Category = "codeium"
 	CatWindsurf Category = "windsurf"
+	CatGemini   Category = "gemini"
+	CatCodex    Category = "codex"
 	CatGeneric  Category = "generic"
 )
 
@@ -42,7 +44,8 @@ const (
 func AllCategories() []Category {
 	return []Category{
 		CatClaude, CatCursor, CatCopilot, CatAider,
-		CatContinue, CatCodeium, CatWindsurf, CatGeneric,
+		CatContinue, CatCodeium, CatWindsurf, CatGemini, CatCodex,
+		CatGeneric,
 	}
 }
 
@@ -59,10 +62,15 @@ func ValidCategory(c Category) bool {
 type Kind string
 
 const (
-	KindPath       Kind = "path"
-	KindContent    Kind = "content"
+	KindPath    Kind = "path"
+	KindContent Kind = "content"
+	// KindGitTrailer rules describe a whole "Key: value" line, wherever it is
+	// in the commit message. KindGitMessage rules describe any other line.
 	KindGitTrailer Kind = "git_trailer"
 	KindGitMessage Kind = "git_message"
+	// KindGitIdentity rules match the author and the committer, written as
+	// "Name <email>".
+	KindGitIdentity Kind = "git_identity"
 )
 
 type Rule struct {
@@ -75,10 +83,11 @@ type Rule struct {
 	Remediation string
 	AutoFix     AutoFix
 
-	PathGlobs       []string
-	ContentPatterns []string
-	TrailerPatterns []string
-	MessagePatterns []string
+	PathGlobs        []string
+	ContentPatterns  []string
+	TrailerPatterns  []string
+	MessagePatterns  []string
+	IdentityPatterns []string
 }
 
 type AutoFix struct {

@@ -2,46 +2,51 @@ package gitscan
 
 import (
 	"testing"
+
+	"github.com/go-git/go-git/v5/plumbing/object"
+
+	"github.com/JadenRazo/llm-lint/internal/rules"
+
+	_ "github.com/JadenRazo/llm-lint/internal/rules/builtin"
 )
 
-// FuzzExtractTrailers fuzzes the paragraph-aware trailer extractor with
-// arbitrary commit messages. extractTrailers is the load-bearing parser
-// behind LLM003 / LLM012; a panic on adversarial input would crash the
-// whole scan. Seeds cover the documented happy paths plus tricky edge
-// cases (empty msg, CRLF line endings, multi-paragraph trailer-only,
-// trailers-mixed-with-prose, bare colons).
+type allRules struct{}
+
+func (allRules) IsRuleEnabled(string) bool                                     { return true }
+func (allRules) EffectiveSeverity(_ string, def rules.Severity) rules.Severity { return def }
+func (allRules) HistoryDepth() int                                             { return 0 }
+func (allRules) Since() string                                                 { return "" }
+
+// FuzzApplyToCommit feeds arbitrary messages and identities to the commit
+// rules. A panic there would end the whole scan.
 //
-// Run locally:
-//
-//	go test ./internal/gitscan -fuzz=FuzzExtractTrailers -fuzztime=30s
-func FuzzExtractTrailers(f *testing.F) {
+//	go test ./internal/gitscan -fuzz=FuzzApplyToCommit -fuzztime=30s
+func FuzzApplyToCommit(f *testing.F) {
 	for _, seed := range []string{
 		"",
 		"\n",
-		"feat: x\n\nCo-authored-by: Claude <a@b>\n",
-		"feat: x\n\nbody line\n\nCo-authored-by: Claude <a@b>\nSigned-off-by: Bob <b@c>\n",
-		"feat: x\n\nbody line that is\nactually multi-line\n\nCo-authored-by: Claude <a@b>\n",
-		"feat: x\nCo-authored-by: Claude <a@b>\n",
-		"feat: x\r\n\r\nCo-authored-by: Claude <a@b>\r\n",
+		"feat: x\n\nCo-authored-by: Claude <noreply@anthropic.com>\n",
+		"feat: x\r\n\r\nCo-authored-by: Claude <noreply@anthropic.com>\r\n",
+		"Co-authored-by: Claude <noreply@anthropic.com>",
 		":\n",
 		"A:\n\nB:\n",
-		strDup("A: x\n", 100),
 	} {
-		f.Add(seed)
+		f.Add(seed, "Alice", "alice@example.com")
 	}
-
-	f.Fuzz(func(t *testing.T, msg string) {
-		// Must not panic. We don't assert on the return value — the contract
-		// is locked by the gitscan integration tests; here we only protect
-		// against crashes.
-		_ = extractTrailers(msg)
+	s, err := New(rules.DefaultRegistry(), allRules{})
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Fuzz(func(t *testing.T, msg, name, email string) {
+		res := &Result{}
+		sig := object.Signature{Name: name, Email: email}
+		s.applyToCommit(&object.Commit{Message: msg, Author: sig, Committer: sig}, res)
+		seen := map[string]bool{}
+		for _, m := range res.Matches {
+			if seen[m.Rule.ID] {
+				t.Fatalf("%s reported twice for one commit", m.Rule.ID)
+			}
+			seen[m.Rule.ID] = true
+		}
 	})
-}
-
-func strDup(s string, n int) string {
-	out := make([]byte, 0, len(s)*n)
-	for i := 0; i < n; i++ {
-		out = append(out, s...)
-	}
-	return string(out)
 }

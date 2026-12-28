@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -57,4 +58,14 @@ func InitRepo(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return root
+}
+
+// Git runs the git command line in dir, for states go-git cannot create: packed
+// objects, linked worktrees and clones that borrow objects.
+func Git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	args = append([]string{"-C", dir, "-c", "user.name=T", "-c", "user.email=t@example.com"}, args...)
+	if out, err := exec.CommandContext(t.Context(), "git", args...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
 }

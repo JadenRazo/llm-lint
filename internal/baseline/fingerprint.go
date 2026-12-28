@@ -18,14 +18,16 @@ const fingerprintSep = byte(0x00)
 
 // Fingerprint returns "sha256:<hex>" for f. Composition rules (per rule kind):
 //
-//   - path findings (LLM001/2/5/6/7/8/9/10/11/15):
+//   - path findings:
 //     sha256(rule_id || NUL || "path"    || NUL || slash_path)
-//   - content findings (LLM013/14):
+//   - content findings:
 //     sha256(rule_id || NUL || "content" || NUL || normalized_match)
-//   - trailer findings (LLM003/12):
+//   - trailer findings:
 //     sha256(rule_id || NUL || "trailer" || NUL || sha)
-//   - message findings (LLM004):
+//   - message findings:
 //     sha256(rule_id || NUL || "message" || NUL || sha)
+//   - identity findings:
+//     sha256(rule_id || NUL || "identity" || NUL || sha)
 //   - pull request findings (trailer and message rules on a title or description):
 //     sha256(rule_id || NUL || "pull_request" || NUL || number || NUL || field || NUL || line_text)
 //
@@ -58,6 +60,8 @@ func Fingerprint(f findings.Finding) string {
 		payload = composePayload(f.RuleID, "trailer", f.Location.CommitSHA)
 	case rule.Kind == rules.KindGitMessage:
 		payload = composePayload(f.RuleID, "message", f.Location.CommitSHA)
+	case rule.Kind == rules.KindGitIdentity:
+		payload = composePayload(f.RuleID, "identity", f.Location.CommitSHA)
 	default:
 		return ""
 	}
@@ -99,6 +103,8 @@ func locationLabel(f findings.Finding) string {
 		return locTrailer
 	case rules.KindGitMessage:
 		return locMessage
+	case rules.KindGitIdentity:
+		return locIdentity
 	default:
 		return ""
 	}

@@ -12,6 +12,8 @@ version: 1
 #   - continue
 #   - codeium
 #   - windsurf
+#   - gemini
+#   - codex
 #   - generic
 
 # Per-rule overrides

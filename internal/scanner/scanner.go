@@ -3,23 +3,23 @@ package scanner
 import (
 	"bytes"
 	"context"
-	"fmt"
+	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
 
-	"github.com/bmatcuk/doublestar/v4"
 	"github.com/saracen/walker"
 
+	"github.com/JadenRazo/llm-lint/internal/match"
 	"github.com/JadenRazo/llm-lint/internal/progress"
 	"github.com/JadenRazo/llm-lint/internal/rules"
 )
 
 const (
-	maxFileSize     = 5 * 1024 * 1024
+	// maxContentSize limits content rules only. Path rules need no more than
+	// the name, so they apply to files of any size.
 	maxContentSize  = 2 * 1024 * 1024
 	binarySniffSize = 8 * 1024
 )
@@ -44,34 +44,35 @@ type Stats struct {
 }
 
 type Scanner struct {
-	cfg            Config
-	pathRules      []rules.Rule
-	contentRules   []rules.Rule
-	contentRegexes [][]*regexp.Regexp
+	cfg          Config
+	pathRules    []rules.Rule
+	paths        *match.Paths
+	contentRules []rules.Rule
+	content      *match.Lines
 }
 
 func New(cfg Config, allRules map[string]rules.Rule) (*Scanner, error) {
 	s := &Scanner{cfg: cfg}
+	var globs, patterns [][]string
 	for _, r := range allRules {
 		if !cfg.IsRuleEnabled(r.ID) {
 			continue
 		}
 		switch r.Kind {
 		case rules.KindPath:
-			s.pathRules = append(s.pathRules, r)
+			s.pathRules = append(s.pathRules, applySeverity(r, cfg))
+			globs = append(globs, r.PathGlobs)
 		case rules.KindContent:
-			compiled := make([]*regexp.Regexp, 0, len(r.ContentPatterns))
-			for _, p := range r.ContentPatterns {
-				re, err := regexp.Compile(p)
-				if err != nil {
-					return nil, fmt.Errorf("rule %s: invalid regex %q: %w", r.ID, p, err)
-				}
-				compiled = append(compiled, re)
-			}
-			s.contentRules = append(s.contentRules, r)
-			s.contentRegexes = append(s.contentRegexes, compiled)
+			s.contentRules = append(s.contentRules, applySeverity(r, cfg))
+			patterns = append(patterns, r.ContentPatterns)
 		}
 	}
+	content, err := match.NewLines(patterns)
+	if err != nil {
+		return nil, err
+	}
+	s.content = content
+	s.paths = match.NewPaths(globs)
 	return s, nil
 }
 
@@ -91,29 +92,30 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 		return nil, stats, err
 	}
 
-	gi := loadGitignoreMatcher(absRoot)
-	tracked := loadTrackedIgnored(absRoot, gi)
+	ignored := newIgnoreFilter(absRoot)
 
 	walkFn := func(path string, info os.FileInfo) error {
-		if info.IsDir() {
-			base := filepath.Base(path)
-			if base == ".git" {
+		if filepath.Base(path) == ".git" {
+			if info.IsDir() {
 				return filepath.SkipDir
 			}
+			return nil // a linked worktree or submodule has a file here
+		}
+		if info.IsDir() {
 			rel, _ := filepath.Rel(absRoot, path)
 			relSlash := filepath.ToSlash(rel)
 			if rel != "." && s.cfg.IsIgnoredDir(relSlash) {
 				return filepath.SkipDir
 			}
-			if gi.match(relSlash, true) && !tracked.keepDir(relSlash) {
+			if ignored.skipDir(relSlash) {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if !info.Mode().IsRegular() {
-			return nil
-		}
-		if info.Size() > maxFileSize {
+		// A symlink is published under its own name, so path rules apply to it.
+		// It is never followed: its content belongs to the target.
+		regular := info.Mode().IsRegular()
+		if !regular && info.Mode()&os.ModeSymlink == 0 {
 			return nil
 		}
 
@@ -128,24 +130,15 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 		if s.cfg.IsIgnored(rel) {
 			return nil
 		}
-		if (gi.match(rel, false) || tracked.underIgnoredDir(rel)) && !tracked.hasFile(rel) {
+		if ignored.skipFile(rel) {
 			return nil
 		}
 
 		atomic.AddInt64(&stats.FilesScanned, 1)
 		prog.IncFile()
 
-		var fileMatches []rules.Match
-		for _, r := range s.pathRules {
-			if matchesAnyGlob(rel, r.PathGlobs) {
-				fileMatches = append(fileMatches, rules.Match{
-					Rule: applySeverity(r, s.cfg),
-					Path: rel,
-				})
-			}
-		}
-
-		if len(s.contentRules) > 0 && info.Size() <= maxContentSize {
+		fileMatches := s.applyPathRules(rel)
+		if regular && len(s.contentRules) > 0 && info.Size() <= maxContentSize {
 			contentMatches, n, readErr := s.scanContent(path, rel, info.Size())
 			if readErr != nil {
 				atomic.AddInt64(&stats.FilesUnreadable, 1)
@@ -175,73 +168,69 @@ func (s *Scanner) ScanWithProgress(ctx context.Context, root string, prog *progr
 	return matches, stats, nil
 }
 
-func (s *Scanner) scanContent(absPath, rel string, size int64) ([]rules.Match, int64, error) {
-	if size == 0 {
-		return nil, 0, nil
-	}
-	data, err := os.ReadFile(absPath)
-	if err != nil {
-		return nil, 0, err
-	}
-	return s.applyContentRules(rel, data), int64(len(data)), nil
-}
-
-// applyContentRules runs the compiled content-rule regex set against an
-// in-memory buffer. Used by both filesystem (scanContent) and index
-// (ScanIndex) iterators. Returns nil for binary content.
-func (s *Scanner) applyContentRules(rel string, data []byte) []rules.Match {
-	if len(data) == 0 {
-		return nil
-	}
-	if isBinary(data) {
-		return nil
-	}
-
+func (s *Scanner) applyPathRules(rel string) []rules.Match {
 	var out []rules.Match
-	lines := bytes.Split(data, []byte{'\n'})
-	for i, r := range s.contentRules {
-		regs := s.contentRegexes[i]
-		for lineIdx, line := range lines {
-			for _, re := range regs {
-				if loc := re.FindIndex(line); loc != nil {
-					out = append(out, rules.Match{
-						Rule:    applySeverity(r, s.cfg),
-						Path:    rel,
-						Line:    lineIdx + 1,
-						Snippet: trim(string(line)),
-					})
-					break
-				}
-			}
-		}
+	for _, i := range s.paths.Find(rel) {
+		out = append(out, rules.Match{Rule: s.pathRules[i], Path: rel})
 	}
 	return out
 }
 
-func matchesAnyGlob(rel string, globs []string) bool {
-	for _, g := range globs {
-		// Match (not PathMatch): rel is slash-normalized, and PathMatch
-		// splits on the OS separator, which breaks Windows. Built-in rule
-		// globs are compile-time constants, so the error path is dead.
-		ok, err := doublestar.Match(g, rel)
-		if err == nil && ok {
-			return true
-		}
+// readBuffers recycles file buffers, so a scan does not allocate as much memory
+// as the repository is large.
+var readBuffers = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+
+func (s *Scanner) scanContent(absPath, rel string, size int64) ([]rules.Match, int64, error) {
+	if size == 0 {
+		return nil, 0, nil
 	}
-	return false
+	f, err := os.Open(absPath)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer f.Close()
+
+	buf := readBuffers.Get().(*bytes.Buffer)
+	defer readBuffers.Put(buf)
+	buf.Reset()
+
+	// The start of a file is enough to tell that it is binary.
+	n, err := buf.ReadFrom(io.LimitReader(f, binarySniffSize))
+	if err != nil {
+		return nil, n, err
+	}
+	if isBinary(buf.Bytes()) {
+		return nil, n, nil
+	}
+	rest, err := buf.ReadFrom(f)
+	n += rest
+	if err != nil {
+		return nil, n, err
+	}
+	return s.applyContentRules(rel, buf.Bytes()), n, nil
+}
+
+// applyContentRules runs the content rules against an in-memory buffer. Used by
+// both filesystem (scanContent) and index (ScanIndex) iterators. Returns nil
+// for binary content. The result does not alias data.
+func (s *Scanner) applyContentRules(rel string, data []byte) []rules.Match {
+	if isBinary(data) {
+		return nil
+	}
+	var out []rules.Match
+	for _, h := range s.content.Find(data) {
+		out = append(out, rules.Match{
+			Rule:    s.contentRules[h.Group],
+			Path:    rel,
+			Line:    h.Line,
+			Snippet: trim(string(h.Text)),
+		})
+	}
+	return out
 }
 
 func isBinary(data []byte) bool {
-	n := len(data)
-	if n > binarySniffSize {
-		n = binarySniffSize
-	}
-	for i := 0; i < n; i++ {
-		if data[i] == 0 {
-			return true
-		}
-	}
-	return false
+	return bytes.IndexByte(data[:min(len(data), binarySniffSize)], 0) >= 0
 }
 
 func trim(s string) string {
