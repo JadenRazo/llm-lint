@@ -22,15 +22,19 @@ type Result struct {
 	// ones the ignore rules filtered out; BytesRead is the total content
 	// read for content-rule matching. Together they explain what a scan
 	// actually cost, not just what it kept.
-	FilesWalked        int64  `json:"files_walked"`
-	BytesRead          int64  `json:"bytes_read"`
-	FilesUnreadable    int64  `json:"files_unreadable,omitempty"`
-	CommitsScanned     int    `json:"commits_scanned"`
-	DurationMS         int64  `json:"duration_ms"`
-	GitShallow         bool   `json:"git_shallow,omitempty"`
-	GitSkipped         bool   `json:"git_skipped,omitempty"`
-	GitSkippedNote     string `json:"git_skipped_note,omitempty"`
-	SinceUnresolved    string `json:"since_unresolved,omitempty"`
+	FilesWalked     int64  `json:"files_walked"`
+	BytesRead       int64  `json:"bytes_read"`
+	FilesUnreadable int64  `json:"files_unreadable,omitempty"`
+	CommitsScanned  int    `json:"commits_scanned"`
+	DurationMS      int64  `json:"duration_ms"`
+	GitShallow      bool   `json:"git_shallow,omitempty"`
+	GitSkipped      bool   `json:"git_skipped,omitempty"`
+	GitSkippedNote  string `json:"git_skipped_note,omitempty"`
+	SinceUnresolved string `json:"since_unresolved,omitempty"`
+	// PullRequest is the number of the pull request whose title and
+	// description were scanned; 0 when none was.
+	PullRequest        int    `json:"pull_request,omitempty"`
+	PullRequestNote    string `json:"pull_request_note,omitempty"`
 	BaselinePath       string `json:"baseline_path,omitempty"`
 	BaselineLoaded     bool   `json:"baseline_loaded,omitempty"`
 	BaselinedCount     int    `json:"baselined_count,omitempty"`
@@ -41,6 +45,7 @@ type Engine struct {
 	allRules map[string]rules.Rule
 	cfg      *config.Config
 	prog     *progress.Reporter
+	prEvent  string
 }
 
 func New(allRules map[string]rules.Rule, cfg *config.Config) *Engine {
@@ -51,6 +56,13 @@ func New(allRules map[string]rules.Rule, cfg *config.Config) *Engine {
 // Pass nil (or skip) to disable.
 func (e *Engine) WithProgress(p *progress.Reporter) *Engine {
 	e.prog = p
+	return e
+}
+
+// WithPullRequestEvent sets the GitHub Actions event payload to read the pull
+// request title and description from. An empty path skips that check.
+func (e *Engine) WithPullRequestEvent(path string) *Engine {
+	e.prEvent = path
 	return e
 }
 
@@ -118,6 +130,12 @@ func (e *Engine) RunContext(ctx context.Context, root string) (*Result, error) {
 		}
 	}
 
+	if e.prEvent != "" && e.cfg.PullRequestEnabled() && !e.cfg.StagedOnly() {
+		if err := e.scanPullRequest(res); err != nil {
+			return nil, err
+		}
+	}
+
 	findings.Sort(res.Findings)
 
 	if e.cfg.BaselineEnabled() {
@@ -138,6 +156,29 @@ func (e *Engine) RunContext(ctx context.Context, root string) (*Result, error) {
 	res.Summary = findings.Summarize(res.Findings)
 	res.DurationMS = time.Since(start).Milliseconds()
 	return res, nil
+}
+
+// scanPullRequest checks the text of the pull request in the event payload. An
+// unreadable payload is reported in the result instead of failing the scan, as
+// for a git history that cannot be read.
+func (e *Engine) scanPullRequest(res *Result) error {
+	pr, err := gitscan.LoadPullRequestEvent(e.prEvent)
+	if err != nil {
+		res.PullRequestNote = err.Error()
+		return nil
+	}
+	if pr == nil {
+		return nil
+	}
+	s, err := gitscan.New(e.allRules, e.cfg)
+	if err != nil {
+		return fmt.Errorf("pull request scan init: %w", err)
+	}
+	res.PullRequest = pr.Number
+	for _, m := range s.ScanPullRequest(pr) {
+		res.Findings = append(res.Findings, findings.FromMatch(m))
+	}
+	return nil
 }
 
 // ValidateFailOn rejects --fail-on values the CLI doesn't recognize before

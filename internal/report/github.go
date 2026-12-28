@@ -107,8 +107,8 @@ func (r *GitHubReporter) Write(res *engine.Result) error {
 	return nil
 }
 
-// emitAnnotations writes one workflow command per file-located finding,
-// sorted by (file, line, ruleID) for grouping in PR review UIs.
+// emitAnnotations writes one workflow command per pull request finding, then
+// one per file-located finding, the latter sorted by (file, line, ruleID) for grouping in PR review UIs.
 func (r *GitHubReporter) emitAnnotations(res *engine.Result) {
 	var fs []findings.Finding
 	for _, f := range res.Findings {
@@ -127,6 +127,16 @@ func (r *GitHubReporter) emitAnnotations(res *engine.Result) {
 		return fs[i].RuleID < fs[j].RuleID
 	})
 
+	// A pull request has no file to anchor to, so these are listed with the run.
+	for _, f := range res.Findings {
+		if f.Location.Kind != findings.LocPullRequest {
+			continue
+		}
+		title := EscapeAnnotationProperty(f.RuleID + ": " + f.Title)
+		_, _ = fmt.Fprintf(r.w, "::%s title=%s::%s\n",
+			AnnotationLevel(f.Severity), title, annotationMessage(f, pullRequestLabel(f.Location)+": "+f.Location.Snippet))
+	}
+
 	for _, f := range fs {
 		level := AnnotationLevel(f.Severity)
 		file := EscapeAnnotationProperty(f.Location.Path)
@@ -136,22 +146,25 @@ func (r *GitHubReporter) emitAnnotations(res *engine.Result) {
 		}
 		title := EscapeAnnotationProperty(f.RuleID + ": " + f.Title)
 
-		var bodyParts []string
-		if f.Description != "" {
-			bodyParts = append(bodyParts, f.Description)
-		}
-		if f.Location.Snippet != "" {
-			bodyParts = append(bodyParts, "", f.Location.Snippet)
-		}
-		if f.Remediation != "" {
-			bodyParts = append(bodyParts, "", f.Remediation)
-		}
-		body := strings.Join(bodyParts, "\n")
-		msg := truncateEncoded(EscapeAnnotationMessage(body), annotationMaxBytes)
-
 		_, _ = fmt.Fprintf(r.w, "::%s file=%s,line=%d,col=1,title=%s::%s\n",
-			level, file, line, title, msg)
+			level, file, line, title, annotationMessage(f, f.Location.Snippet))
 	}
+}
+
+// annotationMessage builds the encoded message of one annotation: description,
+// what matched, remediation.
+func annotationMessage(f findings.Finding, matched string) string {
+	var parts []string
+	if f.Description != "" {
+		parts = append(parts, f.Description)
+	}
+	if matched != "" {
+		parts = append(parts, "", matched)
+	}
+	if f.Remediation != "" {
+		parts = append(parts, "", f.Remediation)
+	}
+	return truncateEncoded(EscapeAnnotationMessage(strings.Join(parts, "\n")), annotationMaxBytes)
 }
 
 // EscapeAnnotationMessage encodes the message-body portion of a workflow
@@ -292,6 +305,13 @@ func buildSummaryMarkdown(res *engine.Result, version string) string {
 		fmt.Fprintf(&b, "\nNote: git scan skipped (%s).\n", res.GitSkippedNote)
 	}
 
+	if res.PullRequest > 0 {
+		fmt.Fprintf(&b, "\nThe title and description of PR #%d were scanned too.\n", res.PullRequest)
+	}
+	if res.PullRequestNote != "" {
+		fmt.Fprintf(&b, "\nNote: pull request title and description were not scanned (%s).\n", res.PullRequestNote)
+	}
+
 	if len(res.Findings) == 0 {
 		b.WriteString("\nNo findings.\n")
 		return b.String()
@@ -387,6 +407,19 @@ func buildSummaryMarkdown(res *engine.Result, version string) string {
 				escapeMarkdownCell(f.Location.CommitMsg),
 				escapeMarkdownCell(f.Location.Author))
 		}
+	}
+
+	wroteHeading := false
+	for _, f := range res.Findings {
+		if f.Location.Kind != findings.LocPullRequest {
+			continue
+		}
+		if !wroteHeading {
+			b.WriteString("\n### Pull request findings\n\n")
+			wroteHeading = true
+		}
+		fmt.Fprintf(&b, "- %s: %s, `%s`\n",
+			pullRequestLabel(f.Location), f.Title, escapeBacktickPath(f.Location.Snippet))
 	}
 
 	// Per-rule remediation block, deduped

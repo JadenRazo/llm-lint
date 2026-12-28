@@ -36,6 +36,7 @@ scan:
   filesystem: true
   git_history: true
   git_history_depth: 1000   # 0 = full history
+  pull_request: true        # check PR title and description (GitHub Actions)
 
 # Auto-fix policy used by `llm-lint scan --fix` and previewed by
 # `llm-lint scan --fix-preview`.

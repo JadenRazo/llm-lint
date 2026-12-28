@@ -45,6 +45,8 @@ type scannedInfo struct {
 	GitSkipped      bool   `json:"git_skipped,omitempty"`
 	GitSkippedNote  string `json:"git_skipped_note,omitempty"`
 	SinceUnresolved string `json:"since_unresolved,omitempty"`
+	PullRequest     int    `json:"pull_request,omitempty"`
+	PullRequestNote string `json:"pull_request_note,omitempty"`
 }
 
 func (r *JSONReporter) Write(res *engine.Result) error {
@@ -64,6 +66,8 @@ func (r *JSONReporter) Write(res *engine.Result) error {
 			GitSkipped:      res.GitSkipped,
 			GitSkippedNote:  res.GitSkippedNote,
 			SinceUnresolved: res.SinceUnresolved,
+			PullRequest:     res.PullRequest,
+			PullRequestNote: res.PullRequestNote,
 		},
 		Findings: res.Findings,
 		Summary:  res.Summary,

@@ -27,8 +27,11 @@ func (r *HumanReporter) Write(res *engine.Result) error {
 	useColor := !r.opts.NoColor && os.Getenv("NO_COLOR") == "" && textutil.IsTTY(r.w)
 	c := newColors(useColor)
 
-	header := fmt.Sprintf("llm-lint %s  scanned %d files + %d commits in %dms",
-		r.opts.Version, res.FilesScanned, res.CommitsScanned, res.DurationMS)
+	scanned := fmt.Sprintf("%d files + %d commits", res.FilesScanned, res.CommitsScanned)
+	if res.PullRequest > 0 {
+		scanned += fmt.Sprintf(" + the text of PR #%d", res.PullRequest)
+	}
+	header := fmt.Sprintf("llm-lint %s  scanned %s in %dms", r.opts.Version, scanned, res.DurationMS)
 	fmt.Fprintln(r.w, c.dim(header))
 
 	if res.GitShallow {
@@ -36,6 +39,9 @@ func (r *HumanReporter) Write(res *engine.Result) error {
 	}
 	if res.GitSkipped && res.GitSkippedNote != "" {
 		fmt.Fprintln(r.w, c.dim("note: git scan skipped: "+res.GitSkippedNote))
+	}
+	if res.PullRequestNote != "" {
+		fmt.Fprintln(r.w, c.warn("warning: pull request title and description were not scanned: "+res.PullRequestNote))
 	}
 	if res.FilesUnreadable > 0 {
 		fmt.Fprintln(r.w, c.warn(fmt.Sprintf("warning: %d files could not be read and were not scanned", res.FilesUnreadable)))
@@ -122,6 +128,9 @@ func formatLocation(f findings.Finding) string {
 		}
 		return s
 	}
+	if f.Location.Kind == findings.LocPullRequest {
+		return pullRequestLabel(f.Location) + "\n      " + f.Location.Snippet
+	}
 	loc := f.Location.Path
 	if f.Location.Line > 0 {
 		loc = fmt.Sprintf("%s:%d", loc, f.Location.Line)
@@ -130,6 +139,16 @@ func formatLocation(f findings.Finding) string {
 		loc += "\n      " + f.Location.Snippet
 	}
 	return loc
+}
+
+// pullRequestLabel names the place of a pull request finding, for example
+// "PR #50 description:12".
+func pullRequestLabel(loc findings.Location) string {
+	s := fmt.Sprintf("PR #%d %s", loc.PRNumber, loc.PRField)
+	if loc.Line > 0 {
+		s += fmt.Sprintf(":%d", loc.Line)
+	}
+	return s
 }
 
 func severityGlyph(sev rules.Severity, c colors) (string, string) {

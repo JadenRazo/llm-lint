@@ -25,6 +25,9 @@ type ScanConfig struct {
 	// history. The default (1000) is seeded by defaultConfig, so an absent
 	// key keeps it while an explicit 0 survives parsing.
 	GitHistoryDepth int `json:"git_history_depth,omitempty"`
+	// PullRequest controls the check of the pull request title and
+	// description in GitHub Actions. Default true.
+	PullRequest *bool `json:"pull_request,omitempty"`
 }
 
 type BaselineConfig struct {
@@ -271,6 +274,15 @@ func (c *Config) GitEnabled() bool {
 func (c *Config) FilesystemEnabled() bool {
 	if c.Scan.Filesystem != nil {
 		return *c.Scan.Filesystem
+	}
+	return true
+}
+
+// PullRequestEnabled is independent of GitEnabled: the text of a pull request is
+// not git history, so --no-git does not turn it off.
+func (c *Config) PullRequestEnabled() bool {
+	if c.Scan.PullRequest != nil {
+		return *c.Scan.PullRequest
 	}
 	return true
 }

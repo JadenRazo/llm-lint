@@ -99,6 +99,20 @@ func (r *SARIFReporter) Write(res *engine.Result) error {
 					WithArtifactLocation(sarif.NewSimpleArtifactLocation(".git/COMMIT_" + textutil.ShortSHA(f.Location.CommitSHA))),
 			)
 			result.AddLocation(loc)
+		} else if f.Location.Kind == findings.LocPullRequest {
+			result.Properties = sarif.Properties{
+				"pr_number": f.Location.PRNumber,
+				"pr_field":  f.Location.PRField,
+				"pr_line":   f.Location.Line,
+				"snippet":   f.Location.Snippet,
+			}
+			// Code scanning drops results without a location, so use a
+			// placeholder path, as for commits.
+			loc := sarif.NewLocationWithPhysicalLocation(
+				sarif.NewPhysicalLocation().
+					WithArtifactLocation(sarif.NewSimpleArtifactLocation(fmt.Sprintf(".git/PULL_REQUEST_%d", f.Location.PRNumber))),
+			)
+			result.AddLocation(loc)
 		}
 		run.AddResult(result)
 	}

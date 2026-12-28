@@ -99,4 +99,8 @@ type Match struct {
 	CommitSHA string
 	CommitMsg string
 	Author    string
+	// PRNumber and PRField are set instead of Path or CommitSHA when the match
+	// is in the text of a pull request.
+	PRNumber int
+	PRField  string // title | description
 }

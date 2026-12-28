@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/JadenRazo/llm-lint/internal/findings"
@@ -25,6 +26,8 @@ const fingerprintSep = byte(0x00)
 //     sha256(rule_id || NUL || "trailer" || NUL || sha)
 //   - message findings (LLM004):
 //     sha256(rule_id || NUL || "message" || NUL || sha)
+//   - pull request findings (trailer and message rules on a title or description):
+//     sha256(rule_id || NUL || "pull_request" || NUL || number || NUL || field || NUL || line_text)
 //
 // Severity, description, and remediation are deliberately NOT in the
 // fingerprint — they are tool-owned config and presentation, not
@@ -39,14 +42,21 @@ func Fingerprint(f findings.Finding) string {
 		return ""
 	}
 	var payload []byte
-	switch rule.Kind {
-	case rules.KindPath:
+	switch {
+	case f.Location.Kind == findings.LocPullRequest:
+		// Decided by location, not rule kind: the commit rules match here too,
+		// and without a SHA every pull request would share one fingerprint.
+		body := strings.Join([]string{
+			strconv.Itoa(f.Location.PRNumber), f.Location.PRField, normalizeContent(f.Location.Snippet),
+		}, string(rune(fingerprintSep)))
+		payload = composePayload(f.RuleID, "pull_request", body)
+	case rule.Kind == rules.KindPath:
 		payload = composePayload(f.RuleID, "path", filepath.ToSlash(f.Location.Path))
-	case rules.KindContent:
+	case rule.Kind == rules.KindContent:
 		payload = composePayload(f.RuleID, "content", normalizeContent(f.Location.Snippet))
-	case rules.KindGitTrailer:
+	case rule.Kind == rules.KindGitTrailer:
 		payload = composePayload(f.RuleID, "trailer", f.Location.CommitSHA)
-	case rules.KindGitMessage:
+	case rule.Kind == rules.KindGitMessage:
 		payload = composePayload(f.RuleID, "message", f.Location.CommitSHA)
 	default:
 		return ""

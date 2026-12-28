@@ -76,7 +76,7 @@ Rule IDs are a public contract: they appear in configs (`rules:`,
 
 ```
 cmd/llm-lint/  →  internal/engine/  →  internal/scanner/    (filesystem walk + path/content rules)
-                                  ↳   internal/gitscan/     (commit history + trailer/message rules)
+                                  ↳   internal/gitscan/     (commit history and pull request text + trailer/message rules)
                                   ↳   internal/report/      (human / json / sarif / github)
 internal/rules/     — rule definitions, registered via init()
 internal/config/    — .llmlint.yaml schema + override resolution

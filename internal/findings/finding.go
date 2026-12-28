@@ -9,8 +9,9 @@ import (
 type LocationKind string
 
 const (
-	LocFile   LocationKind = "file"
-	LocCommit LocationKind = "commit"
+	LocFile        LocationKind = "file"
+	LocCommit      LocationKind = "commit"
+	LocPullRequest LocationKind = "pull_request"
 )
 
 type Location struct {
@@ -21,6 +22,10 @@ type Location struct {
 	CommitSHA string       `json:"commit_sha,omitempty"`
 	CommitMsg string       `json:"commit_msg,omitempty"`
 	Author    string       `json:"author,omitempty"`
+	// PRNumber and PRField (title or description) locate a finding in the text
+	// of a pull request; Line then counts lines of the description.
+	PRNumber int    `json:"pr_number,omitempty"`
+	PRField  string `json:"pr_field,omitempty"`
 }
 
 type Finding struct {
@@ -41,12 +46,19 @@ type Finding struct {
 
 func FromMatch(m rules.Match) Finding {
 	loc := Location{}
-	if m.CommitSHA != "" {
+	switch {
+	case m.PRNumber > 0:
+		loc.Kind = LocPullRequest
+		loc.PRNumber = m.PRNumber
+		loc.PRField = m.PRField
+		loc.Line = m.Line
+		loc.Snippet = m.Snippet
+	case m.CommitSHA != "":
 		loc.Kind = LocCommit
 		loc.CommitSHA = m.CommitSHA
 		loc.CommitMsg = m.CommitMsg
 		loc.Author = m.Author
-	} else {
+	default:
 		loc.Kind = LocFile
 		loc.Path = m.Path
 		loc.Line = m.Line
