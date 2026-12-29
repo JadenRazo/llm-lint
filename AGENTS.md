@@ -13,6 +13,7 @@ repository's configured rules; do not export this project's policy to other repo
 | CLI, baseline or reports | `cmd/llm-lint/`, `internal/baseline/`, `internal/report/`, CLI/report golden files |
 | Fixes and hooks | `internal/fixer/`, `internal/hook/`, `cmd/llm-lint/hook.go` |
 | Packaging and releases | `npm/scripts/`, `npm/package.json`, `.goreleaser.yaml`, `.github/workflows/` |
+| README pictures | `docs/diagrams/`: the SVG files are the editable source, the PNG files are made from them at twice the size. Change both together |
 | README demo media | `demo/`, `.github/workflows/demo-media*.yml`, `demo/tests/`; see `demo/README.md` |
 
 Preserve configurable severity, exclusions, baseline matching and stale-entry

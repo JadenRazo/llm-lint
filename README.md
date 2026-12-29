@@ -1,22 +1,73 @@
 # llm-lint
 
+A command-line check that keeps local AI tool files, commit trailers and leftover chat text out of a published repository. For every finding it reports what it found, where, why it matters and how to fix it. Each team decides which rules count.
+
 [![ci](https://github.com/JadenRazo/llm-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/JadenRazo/llm-lint/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/JadenRazo/llm-lint?display_name=tag&sort=semver)](https://github.com/JadenRazo/llm-lint/releases)
 [![npm](https://img.shields.io/npm/v/%40jadenrazo%2Fllm-lint?label=npm&color=cb3837)](https://www.npmjs.com/package/@jadenrazo/llm-lint)
-[![npm downloads](https://img.shields.io/npm/dm/%40jadenrazo%2Fllm-lint?label=npm%20downloads)](https://www.npmjs.com/package/@jadenrazo/llm-lint)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-
-A policy-as-code CLI for repository boundaries around AI-assisted development. It detects local instruction files, tool configuration, leaked boilerplate, and configurable provenance markers before they cross into a published codebase.
 
 ![Animated example: llm-lint scan reports LLM001 for a CLAUDE.md file Git still tracks, the same check fails in a CI job, the fix is previewed and applied, and the CI check passes.](https://raw.githubusercontent.com/JadenRazo/llm-lint/demo-media/demo/demo.gif)
 
-[Run it locally: quick start](#quick-start) · [Enforce it in CI: reusable GitHub Actions workflow](#github-actions-reusable-workflow)
+*A `CLAUDE.md` that git still tracks fails the scan, on a laptop and in CI. `--fix` stops tracking it and keeps the file on disk. The demo is recorded again from each stable release: [how it is made](demo/README.md).*
 
-In this example repository, `llm-lint scan` reports a `CLAUDE.md` that Git still tracks even though `.gitignore` lists it. A CI job running `llm-lint scan --fail-on error` fails on the same file. `--fix-preview` shows the change, `--fix` untracks the file and keeps it on disk, and once that change is committed the same CI job passes. The example is rebuilt from each stable release and names the release it ran; see [`demo/`](demo/README.md).
+## At a glance
 
-For every finding, `llm-lint` reports **what** it found, **where**, **why it matters**, and a concrete remediation. Teams choose which rules and severities match their publication, disclosure, and retention policies; every built-in rule is configurable.
+- 26 rules: 13 for file names, 3 for text in files and 10 for commits and pull requests.
+- One Go program for Linux, macOS and Windows, on x64 and arm64. Run it with `npx`, from a release archive or from a container.
+- A scan needs no account, no token and no network.
+- Reports for a terminal, GitHub annotations, SARIF and JSON, with exit codes that a CI job can use.
+- Releases are signed, with a parts list for each archive and npm provenance.
 
-## What it catches
+## Quick start
+
+```bash
+npx @jadenrazo/llm-lint scan
+```
+
+This needs Node 18.20.8 or newer. npm downloads only the program for your platform, 5 to 6 MB, and runs no install script.
+
+<details>
+<summary><b>Other ways to install</b></summary>
+
+```bash
+# Keep it installed with npm
+npm install -g @jadenrazo/llm-lint
+llm-lint scan
+
+# The program alone, without Node (Linux and macOS)
+arch=$(uname -m); [ "$arch" = aarch64 ] && arch=arm64
+curl -sSfL "https://github.com/JadenRazo/llm-lint/releases/latest/download/llm-lint_$(uname -s)_${arch}.tar.gz" \
+  | sudo tar -xz -C /usr/local/bin llm-lint
+llm-lint scan
+
+# Docker (Linux on x64)
+docker run --rm -v "$PWD":/workspace ghcr.io/jadenrazo/llm-lint:latest scan
+```
+
+Windows archives are on the [releases page](https://github.com/JadenRazo/llm-lint/releases).
+
+</details>
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | No finding at or above the fail level (`--fail-on`, `error` by default) |
+| `1` | At least one finding at or above the fail level |
+| `2` | The scan did not work, for example because of a wrong setting or a read error |
+| `3` | The baseline has entries that no longer match, and you asked for this to fail (`baseline.stale_action: fail` or `--baseline-stale-fail`) |
+
+## How a scan works
+
+[![A scan reads files, git history and the text of a pull request, matches them with 26 rules, compares the findings with the baseline, and answers with a report in one of four formats and an exit code from 0 to 3](https://cdn.jsdelivr.net/gh/JadenRazo/llm-lint@44305d55d07a1cbe1c3af81ff13fb1643e79c4ce/docs/diagrams/scan.png)](docs/diagrams/scan.svg)
+
+1. **Read.** Files and git history are read side by side. A file that git tracks is scanned even if `.gitignore` lists it, because it is published with the repository. In GitHub Actions, the title and description of the pull request are read from the event file.
+2. **Match.** Commit rules read every line of a message, because a squash merge keeps the trailers of each commit in the middle.
+3. **Collect.** Findings in the [baseline](docs/configuration.md#baseline) are shown, but do not fail the scan.
+4. **Report.** In GitHub Actions the `github` format is chosen automatically. Use `--format` for another one.
+
+## Rules
 
 | ID | Severity | Detects |
 |---|---|---|
@@ -47,127 +98,19 @@ For every finding, `llm-lint` reports **what** it found, **where**, **why it mat
 | `LLM025` | info | Agent branch names in merge commits, such as `from you/codex/fix-login` |
 | `LLM026` | warning | Citation markup, tracking parameters and share links left in text pasted from an AI chat |
 
-Run `llm-lint rules show LLM003` for the full description and remediation of any rule.
+`llm-lint rules show LLM003` prints the full description and the repair for a rule.
 
-Commit rules read every line of a message, because a squash merge keeps the trailers of each squashed commit in the middle. They match the addresses and app accounts that tools commit with, so a contributor named Claude or Devin, or one who works at OpenAI, is not reported. `AGENTS.md` and `.agents/` are formats that many tools share, and are not reported either.
+The commit rules match the addresses and app accounts that tools commit with. A contributor named Claude or Devin, or one who works at OpenAI, is not reported. `AGENTS.md` and `.agents/` are formats that many tools share, and are not reported either.
 
-In GitHub Actions, the commit rules also check the [title and description of the pull request](#pull-request-titles-and-descriptions).
+### What a finding means
 
-### Governance boundary
-
-`llm-lint` reports repository-policy signals; it does not determine authorship. The commit-marker rules support organizations that prohibit automated trailers or generated-by markers in published history. Disable those rules when a project requires or prefers that disclosure. Do not use auto-fix or history rewriting to remove attribution, license notices, co-author credit, or disclosures required by a project, employer, or agreement.
-
-## Quick start
-
-**Run it once, no install:**
-
-```bash
-npx @jadenrazo/llm-lint scan
-```
-
-That's the entire setup. Requires Node 18+; works on Linux, macOS (Intel + Apple Silicon), and Windows.
-
-The npm package ships native Go binaries via the [esbuild-style optionalDependencies pattern](https://github.com/evanw/esbuild/tree/main/npm) — npm pulls only the binary matching your platform (~3 MB), with no postinstall scripts and no Node runtime dependency once installed.
-
-<details>
-<summary><b>Other install methods</b></summary>
-
-```bash
-# Persistent install via npm
-npm install -g @jadenrazo/llm-lint
-llm-lint scan
-
-# Native binary, no Node (Linux/macOS, AMD64/ARM64)
-arch=$(uname -m); [ "$arch" = aarch64 ] && arch=arm64
-curl -sSfL "https://github.com/JadenRazo/llm-lint/releases/latest/download/llm-lint_$(uname -s)_${arch}.tar.gz" \
-  | sudo tar -xz -C /usr/local/bin llm-lint
-llm-lint scan
-
-# Docker
-docker run --rm -v "$PWD":/workspace ghcr.io/jadenrazo/llm-lint:latest scan
-
-# Homebrew, apt, yum — see https://github.com/JadenRazo/llm-lint/releases
-```
-
-</details>
-
-Exit codes:
-
-- `0` — no findings at or above `--fail-on` severity (default `error`)
-- `1` — findings exceeded threshold
-- `2` — internal error (bad config, IO, etc.)
-- `3` — baseline has stale entries and `baseline.stale_action` is `fail` (or `--baseline-stale-fail`)
-
-## Auto-fix
-
-For deterministic cleanup, run:
-
-```bash
-llm-lint scan --fix
-```
-
-Auto-fix removes matching boilerplate/comment-marker lines, appends safe ignore patterns to `.gitignore`, untracks local AI/tool files with `git rm --cached` while keeping them in your working tree, and can remove configured trailers or markers from the latest commit message. It removes a line only if the line starts with the marker, apart from comment signs and markup. Code or text that mentions one stays, and so does the subject of a commit. Those findings are left for you to fix.
-
-Preview the same plan without changing files, the git index, or history:
-
-```bash
-llm-lint scan --fix-preview
-```
-
-Commit-message cleanup is configurable:
-
-```bash
-llm-lint scan --fix-preview --fix-git-history scanned # preview broad history cleanup
-llm-lint scan --fix --fix-git-history latest   # default: only HEAD
-llm-lint scan --fix --fix-git-history scanned  # rewrite all matching scanned commits on HEAD history
-llm-lint scan --fix --fix-git-history none     # leave commit findings as manual
-```
-
-Use `scanned` only when repository policy permits rewriting every matching finding in the scanned history. This changes commit IDs for cleaned commits and their descendants, and rewritten commits will not retain commit signatures. Preview first, preserve required attribution, and coordinate before using it on shared branches.
+A finding is a policy signal. It does not prove who wrote something. The commit rules are for teams that do not want automated trailers in published history. Turn them off when a project requires or prefers that disclosure. Do not use `--fix` to remove attribution, license notices, co-author credit or disclosures that a project, employer or agreement requires.
 
 ## CI integration
 
-### GitHub Actions (recommended: native annotations)
-
-In CI, `--format github` emits inline PR annotations and a Markdown step summary. It auto-activates when `GITHUB_ACTIONS=true` is set and `--format` is not explicitly chosen — so this just works:
-
-```yaml
-- run: llm-lint scan --fail-on error
-```
-
-For inline PR review comments and a sticky PR comment with the findings:
-
-```yaml
-- run: llm-lint scan --fail-on error --pr-comment
-  env:
-    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
-
-The sticky comment edits in place across runs (one comment per PR, not N). PR comment failures never fail the build — they're logged to stderr and skipped.
-
-Use `--format sarif` instead when you want findings to land in GitHub Code Scanning alerts; see the [SARIF example](#github-actions-legacy-sarif-upload).
-
-### Pull request titles and descriptions
-
-Tools often add their footer to the pull request instead of a commit, for example `Generated by [Claude Code](https://claude.ai/code)`. In a workflow that runs on `pull_request`, `llm-lint scan` checks the title and description with the same rules as commit messages. It reads them from the event file GitHub gives the job, so it needs no token and makes no network calls.
-
-Editing a description does not start a workflow by default. Add the `edited` type, or a footer added or removed after the last push goes unchecked:
-
-```yaml
-on:
-  pull_request:
-    types: [opened, edited, reopened, synchronize]
-```
-
-- Most of these rules are warnings, so the scan fails on them only with `fail_on: warning` (or `--fail-on warning`). `LLM003` and `LLM016` are errors.
-- Re-running an old job reads the description as it was when that job first started. Edit the pull request or push to check the current one.
-- `--fix` never changes a pull request, and baselines do not record these findings.
-- Comments and reviews are not checked. Other CI systems and local runs have no event file, so they skip this check.
-- Set `scan.pull_request: false` in `.llmlint.yaml` to turn it off.
-
 ### GitHub Actions (reusable workflow)
 
-To run the same scan across many repositories, call the workflow this repo ships. It checks out full history and runs a fixed `llm-lint` release; severity and exceptions come from each repository's `.llmlint.yaml`:
+This file scans every pull request with a fixed release:
 
 ```yaml
 name: llm-lint
@@ -180,235 +123,98 @@ permissions:
   contents: read
 jobs:
   scan:
-    uses: JadenRazo/llm-lint/.github/workflows/scan.yml@<commit-sha> # v0.6.0
+    uses: JadenRazo/llm-lint/.github/workflows/scan.yml@4db63c23fb2d883380f15416fe493c5abaffad0f # v0.6.0
 ```
 
-Pin it to the commit of a release tag. Moving the pin is what upgrades the scanner.
+The `edited` type starts a new scan when somebody changes only the description. Moving the commit after the `@` to a newer release is what upgrades the scanner.
 
-The default limit of 1000 commits applies here too, newest first. Set `scan.git_history_depth: 0` in `.llmlint.yaml` to check every commit on every run.
+[CI and hooks](docs/ci.md) has the other ways: a step in your own workflow, [pull request text](docs/ci.md#pull-request-titles-and-descriptions), [SARIF for code scanning](docs/ci.md#code-scanning-with-sarif), [GitLab](docs/ci.md#gitlab-ci) and [pre-commit](docs/ci.md#pre-commit).
 
-### GitHub Actions (legacy: SARIF upload)
-
-Drop this into `.github/workflows/llm-lint.yml`. Findings flow into the **Code Scanning** tab via SARIF. Node is preinstalled on `ubuntu-latest`, so `npx` is the shortest path:
-
-```yaml
-name: llm-lint
-on:
-  pull_request:
-    types: [opened, edited, reopened, synchronize]
-  push:
-    branches: [main, master]
-permissions:
-  contents: read
-  security-events: write
-jobs:
-  scan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with: { fetch-depth: 0 }     # full history; required for trailer rules
-      - run: npx -y @jadenrazo/llm-lint@0.6.0 scan --format sarif --output llm-lint.sarif --fail-on error
-      - uses: github/codeql-action/upload-sarif@cdf488f595d80d6e07e03d4674febd5ab45fa938 # v4
-        if: always()
-        with: { sarif_file: llm-lint.sarif }
-```
-
-The example pins both third-party Actions and `llm-lint` for reproducible runs. Update those pins deliberately when adopting a newer release.
-
-### GitLab CI
-
-```yaml
-llm-lint:
-  stage: test
-  image: ghcr.io/jadenrazo/llm-lint:latest
-  variables:
-    GIT_DEPTH: "0"
-  script:
-    - llm-lint scan --format json --output llm-lint.json --fail-on error
-  artifacts:
-    when: always
-    paths: [llm-lint.json]
-```
-
-### pre-commit
-
-The fastest path is to let llm-lint write the hook for you:
+### Before each commit
 
 ```bash
 llm-lint hook install
 ```
 
-This autodetects: if you already have `.pre-commit-config.yaml`, it adds an entry there; otherwise it writes a managed shell hook to `.git/hooks/pre-commit`. Either way, commits are gated on `llm-lint scan --staged-only`, which scans the git index — typically <100ms even on large repos. Run `llm-lint hook status` to inspect, `llm-lint hook uninstall` to remove.
+The hook scans only the staged files. It adds to an existing `.pre-commit-config.yaml`, or writes a git hook if there is none.
 
-If you prefer to manage `.pre-commit-config.yaml` yourself:
-
-```yaml
-# .pre-commit-config.yaml
-repos:
-  - repo: https://github.com/JadenRazo/llm-lint
-    rev: v0.2.3
-    hooks:
-      - id: llm-lint
-```
-
-The pre-commit hook runs in `--staged-only` mode, so only path/content rules fire on staged blobs. Trailer/message rules require an actual commit and are skipped (they apply at scan-time, not pre-commit-time).
-
-### Docker
+## Auto-fix
 
 ```bash
-docker run --rm -v "$PWD":/workspace ghcr.io/jadenrazo/llm-lint:latest scan
+llm-lint scan --fix-preview   # show the plan, change nothing
+llm-lint scan --fix           # apply it
 ```
+
+`--fix` removes lines that start with a known marker, adds entries to `.gitignore`, stops tracking local tool files without deleting them, and cleans the message of the latest commit. Rewriting older commits is off by default, because it changes their IDs and drops their signatures. [All options](docs/configuration.md#auto-fix).
 
 ## Baselining existing findings
 
-Adopting llm-lint on a repo with historical artifacts is painful if CI fails on day one. The baseline file accepts current findings without losing visibility — they're still reported, marked `(baselined)`, but excluded from the `--fail-on` exit-code gate.
-
 ```bash
-llm-lint baseline create        # snapshots .llmlint-baseline.yaml from current findings
-git add .llmlint-baseline.yaml  # commit it; the file is meant to be in version control
+llm-lint baseline create
+git add .llmlint-baseline.yaml
 ```
 
-After this, `llm-lint scan` ignores baselined findings for CI gating but still flags anything new. As the team fixes baselined findings:
-
-```bash
-llm-lint baseline status        # see how many are baselined / new / stale
-llm-lint baseline prune         # drop entries that no longer match any finding
-llm-lint baseline update        # re-snapshot (alias for `create --force`)
-```
-
-The goal is to shrink the baseline toward zero. Stale entries (an entry whose finding has been fixed) print a warning by default; set `baseline.stale_action: fail` in `.llmlint.yaml` to enforce cleanup in CI.
-
-Fingerprints are stable across line shifts (for content findings) and severity changes (severity is config, not finding identity). Path renames invalidate path findings — that's intentional, since a rename is a deliberate change. SARIF output emits `baselineState: unchanged` for baselined findings, so GitHub Code Scanning treats them as suppressed-from-PR-summary natively.
+Old findings stay visible but no longer fail the scan. New ones do. [How to shrink the baseline](docs/configuration.md#baseline).
 
 ## Configuration
 
-Drop a `.llmlint.yaml` at your repo root. Every key is optional — defaults work for most projects.
+Every key in `.llmlint.yaml` is optional:
 
 ```yaml
 version: 1
-
-# Filter to specific categories. Omit for "all".
-categories:
-  - claude
-  - cursor
-  - copilot
-
-# Per-rule overrides
+fail_on: warning        # error | warning | info | none
 rules:
   LLM013:
-    severity: warning   # bump info → warning
-  LLM004:
-    enabled: false      # don't care about Claude attribution comments
-
-# Paths to ignore (gitignore-style globs)
-ignore:
+    enabled: false
+ignore:                 # replaces the default list
   - "vendor/**"
   - "node_modules/**"
-  - "**/*.min.js"
-  - "testdata/**"
-
-# Scan modes
-scan:
-  filesystem: true
-  git_history: true
-  git_history_depth: 1000   # 0 = full history
-  pull_request: true        # title and description, in GitHub Actions
-
-# Auto-fix policy used when `llm-lint scan --fix` runs
-fix:
-  git_history: latest        # none | latest | scanned
-
-fail_on: error              # error | warning | info | none
+  - "docs/examples/**"
 ```
 
-A more annotated example lives in [`examples/.llmlint.yaml`](examples/.llmlint.yaml).
+[All settings and commands](docs/configuration.md).
 
-## CLI
+## How a release is made
 
-```
-llm-lint scan [path]              # scan dir (default ".")
-llm-lint scan --format sarif --output llm-lint.sarif
-llm-lint scan --fail-on warning
-llm-lint scan --no-git            # skip history scan
-llm-lint scan --since v1.0.0      # only commits not reachable from this ref
-llm-lint scan --staged-only       # scan the git index (pre-commit hook mode)
-llm-lint scan --fix-preview       # preview autofix changes without writing
-llm-lint scan --fix --fix-git-history scanned
-llm-lint scan --include LLM015 --exclude LLM004
-llm-lint rules                    # list all rules with severity + category
-llm-lint rules show LLM003        # full description + remediation
-llm-lint hook install             # wire up a pre-commit hook (autodetect mode)
-llm-lint hook status              # show current hook installation state
-llm-lint hook uninstall           # remove the managed hook
-llm-lint baseline create          # snapshot current findings into .llmlint-baseline.yaml
-llm-lint baseline status          # show matched / new / stale counts
-llm-lint baseline prune           # drop stale baseline entries
-llm-lint version
+[![A version tag starts the checks. GoReleaser then builds six programs, signs the checksum file and the container image, and publishes the GitHub release. The same programs become seven npm packages, which are installed from the public registry as a test. A second workflow repairs a failed npm publish](https://cdn.jsdelivr.net/gh/JadenRazo/llm-lint@44305d55d07a1cbe1c3af81ff13fb1643e79c4ce/docs/diagrams/release.png)](docs/diagrams/release.svg)
+
+1. **Check.** Pushing a version tag runs the tests, the linters, a vulnerability check and a scan of this repository. Then the workflow checks the npm sign-in, before anything is public.
+2. **Build and sign.** The programs are built once. The checksum file and the container image are signed with the identity of the workflow, so no signing key is stored.
+3. **Publish and prove.** The same programs go to GitHub and npm. The last step installs the package from the public registry and runs it.
+
+A green upload does not prove that a package installs. Version 0.4.0 reached GitHub and never npm, because the npm sign-in had expired. The sign-in check, the install test and the [weekly comparison](.github/workflows/release-health.yml) of both sites were added after that.
+
+To check a download yourself, with [GitHub CLI](https://cli.github.com/) and [cosign](https://docs.sigstore.dev/cosign/):
+
+```bash
+gh release download v0.6.0 -R JadenRazo/llm-lint -p 'checksums.txt*' -p 'llm-lint_Linux_x86_64.tar.gz'
+cosign verify-blob checksums.txt --bundle checksums.txt.bundle \
+  --certificate-identity https://github.com/JadenRazo/llm-lint/.github/workflows/release.yml@refs/tags/v0.6.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum --ignore-missing -c checksums.txt
 ```
 
-## FAQ
+## Known limits
 
-**Why not just `.gitignore`?**
-`.gitignore` is opt-in per developer and can't catch artifacts already committed before someone added the entry. `llm-lint` enforces at CI, so a missed `.gitignore` entry on one machine doesn't leak. Untracked files that `.gitignore` covers are skipped; files git still tracks are scanned even when an ignore entry matches them.
+- Commit rules need history. Use `fetch-depth: 0` in CI. By default a scan reads the newest 1,000 commits. Set `scan.git_history_depth: 0` for all of them.
+- Text rules skip binary files and files over 2 MB. Path rules apply to files of any size.
+- Pull request text is checked only in GitHub Actions, and comments and reviews are not checked at all.
+- Most rules are warnings, and the default fail level is `error`. Set `fail_on: warning` if warnings should fail the job.
+- The container image is for Linux on x64 and has no shell, so it cannot be the image of a GitLab job.
 
-**How do I stop Claude from adding `Co-authored-by`?**
-Edit `~/.claude/settings.json`:
-```json
-{ "includeCoAuthoredBy": false }
-```
-Or run `claude config set includeCoAuthoredBy false`. Recent Claude Code versions also gate the `🤖 Generated with [Claude Code]` message footer behind the same flag, and replace it with separate settings for commits and pull requests:
-```json
-{ "attribution": { "commit": "", "pr": "" } }
-```
+## Documentation
 
-The `Claude-Session:` link added by cloud and Remote Control sessions is a separate switch (Claude Code 2.1.183+):
-```json
-{ "attribution": { "sessionUrl": false } }
-```
-
-**Does it slow down CI?**
-Typical scan is well under a second on 10k files. One pass over each file finds the lines that could match, and only those reach the regular expressions. Files and git history are scanned side by side, in-process via `go-git` (no shell-out). To measure a checkout of your own, run `LLMLINT_BENCH_REPO=/path/to/repo go test ./internal/engine -run xxx -bench ScanRepo`.
-
-**Does it work on shallow clones?**
-Yes — but commit-trailer rules need history. On `actions/checkout` use `fetch-depth: 0`. On a shallow clone, `llm-lint` still runs path/content rules and prints a note that history scanning was partial.
-
-**My repo legitimately mentions `CLAUDE.md` in docs/tests — how do I avoid false positives?**
-Add the path or pattern to your `.llmlint.yaml` `ignore` list, and/or disable noisy info-level rules (`LLM013`, `LLM014`) for repos that intentionally include LLM strings.
-
-**Can I auto-fix?**
-Yes — `llm-lint scan --fix` removes matching boilerplate lines, appends safe `.gitignore` entries, untracks AI/tool files with `git rm --cached` (keeping them in your working tree), and can clean AI trailers from commit messages (`--fix-git-history none|latest|scanned`). Use `--fix-preview` to see the plan without changing anything. See the [Auto-fix](#auto-fix) section above.
-
-**Why is the npm package scoped (`@jadenrazo/llm-lint`)?**
-The bare `llm-lint` name on npm is squatted by an unrelated project. Scoping under `@jadenrazo` keeps the name unambiguous and the publish path uncomplicated.
+- [CI and hooks](docs/ci.md)
+- [Configuration, baseline, fixes and commands](docs/configuration.md)
+- [Questions and answers](docs/faq.md), such as how to stop a tool from adding trailers and how fast a scan is
+- [Example configuration](examples/.llmlint.yaml)
+- [Changelog](CHANGELOG.md)
+- [Security policy](SECURITY.md)
 
 ## Contributing
 
-Adding a new rule is cheap:
-
-1. Pick the next free `LLM###` ID (run `llm-lint rules` to see the current set).
-2. Copy the closest existing rule struct in `internal/rules/builtin/{path,content,git_trailer}_rules.go`.
-3. Write `Description` and `Remediation` strings — the latter must be concrete and actionable (commands, file paths, settings keys).
-4. Add a fixture under `testdata/` and a table-driven test in the matching `_test.go`.
-5. `go test ./...` — must be green before opening a PR.
-
-Architecture overview:
-
-```
-cmd/llm-lint/  →  internal/engine/  →  internal/scanner/    (filesystem walk + path/content rules)
-                                  ↳   internal/gitscan/     (commit history and pull request text + trailer/message rules)
-                                  ↳   internal/report/      (human / json / sarif / github)
-internal/rules/     — rule definitions, registered via init()
-internal/match/     — finds the lines and paths that rules match
-internal/gitrepo/   — opens repositories, linked worktrees and shared clones
-internal/config/    — .llmlint.yaml schema + override resolution
-internal/baseline/  — accepted-findings snapshots + stable fingerprints
-internal/fixer/     — --fix / --fix-preview (files, .gitignore, index, commit messages)
-internal/hook/      — pre-commit hook install (native + pre-commit framework)
-internal/progress/  — transient TTY progress line
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development guide and the rule-ID stability policy.
+A new rule needs an entry in `internal/rules/builtin/`, a fixture and a test. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps, a map of the code and the policy that rule IDs never change.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+[Apache-2.0](LICENSE)
