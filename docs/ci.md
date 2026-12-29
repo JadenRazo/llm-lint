@@ -17,7 +17,7 @@ permissions:
   contents: read
 jobs:
   scan:
-    uses: JadenRazo/llm-lint/.github/workflows/scan.yml@<commit-sha> # v0.6.0
+    uses: JadenRazo/llm-lint/.github/workflows/scan.yml@<commit-sha> # v0.6.1
 ```
 
 Pin it to the commit of a release tag. Moving the pin is what upgrades the scanner.
@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { fetch-depth: 0 }     # full history; required for trailer rules
-      - run: npx -y @jadenrazo/llm-lint@0.6.0 scan --format sarif --output llm-lint.sarif --fail-on error
+      - run: npx -y @jadenrazo/llm-lint@0.6.1 scan --format sarif --output llm-lint.sarif --fail-on error
       - uses: github/codeql-action/upload-sarif@cdf488f595d80d6e07e03d4674febd5ab45fa938 # v4
         if: always()
         with: { sarif_file: llm-lint.sarif }
@@ -99,7 +99,7 @@ llm-lint:
   variables:
     GIT_DEPTH: "0"
   script:
-    - npx -y @jadenrazo/llm-lint@0.6.0 scan --format json --output llm-lint.json --fail-on error
+    - npx -y @jadenrazo/llm-lint@0.6.1 scan --format json --output llm-lint.json --fail-on error
   artifacts:
     when: always
     paths: [llm-lint.json]
@@ -123,7 +123,7 @@ If you prefer to manage `.pre-commit-config.yaml` yourself:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/JadenRazo/llm-lint
-    rev: v0.6.0
+    rev: v0.6.1
     hooks:
       - id: llm-lint
 ```

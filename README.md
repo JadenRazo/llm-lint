@@ -123,7 +123,7 @@ permissions:
   contents: read
 jobs:
   scan:
-    uses: JadenRazo/llm-lint/.github/workflows/scan.yml@4db63c23fb2d883380f15416fe493c5abaffad0f # v0.6.0
+    uses: JadenRazo/llm-lint/.github/workflows/scan.yml@ddc5ea5ab68efab512a9d6677c9b2f40a80a67b1 # v0.6.1
 ```
 
 The `edited` type starts a new scan when somebody changes only the description. Moving the commit after the `@` to a newer release is what upgrades the scanner.
@@ -187,9 +187,9 @@ A green upload does not prove that a package installs. Version 0.4.0 reached Git
 To check a download yourself, with [GitHub CLI](https://cli.github.com/) and [cosign](https://docs.sigstore.dev/cosign/):
 
 ```bash
-gh release download v0.6.0 -R JadenRazo/llm-lint -p 'checksums.txt*' -p 'llm-lint_Linux_x86_64.tar.gz'
+gh release download v0.6.1 -R JadenRazo/llm-lint -p 'checksums.txt*' -p 'llm-lint_Linux_x86_64.tar.gz'
 cosign verify-blob checksums.txt --bundle checksums.txt.bundle \
-  --certificate-identity https://github.com/JadenRazo/llm-lint/.github/workflows/release.yml@refs/tags/v0.6.0 \
+  --certificate-identity https://github.com/JadenRazo/llm-lint/.github/workflows/release.yml@refs/tags/v0.6.1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --ignore-missing -c checksums.txt
 ```
