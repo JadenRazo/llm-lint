@@ -2,9 +2,11 @@
 package gitrepo
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -84,8 +86,27 @@ func (fs ownObjects) Open(name string) (billy.File, error) {
 	if filepath.ToSlash(name) == "objects/info/alternates" {
 		return nil, os.ErrNotExist
 	}
-	return fs.Filesystem.Open(name)
+	f, err := fs.Filesystem.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := f.(interface{ Stat() (os.FileInfo, error) }); ok {
+		return f, nil // the git library checks more if there is a Stat, so it must not get lost
+	}
+	if dir, base := path.Split(filepath.ToSlash(name)); dir == "objects/pack/" && path.Ext(base) == ".idx" {
+		return indexFile{f, bufio.NewReader(f)}, nil
+	}
+	return f, nil
 }
+
+// indexFile is the index of a pack. The git library reads it from start to end in
+// hundreds of small pieces, for which a buffer saves time.
+type indexFile struct {
+	billy.File
+	buf *bufio.Reader
+}
+
+func (f indexFile) Read(b []byte) (int, error) { return f.buf.Read(b) }
 
 // maxBorrowDepth is how far Git follows stores that borrow from each other.
 const maxBorrowDepth = 5
