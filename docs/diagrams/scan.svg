@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1020" width="1600" height="1020" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">How a scan works</title>
+<desc id="d">Files are checked by path rules and text rules. Commits and the title and description of a pull request are checked by commit rules. The configuration file turns rules on or off and sets severity. Findings listed in the baseline file are shown but do not fail the scan. The report has four formats, and the exit code is 0, 1, 2 or 3.</desc>
+<defs>
+<marker id="m-control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M0 0L10 5L0 10z" fill="#66727f">
+</path>
+</marker>
+<marker id="m-request" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M0 0L10 5L0 10z" fill="#33475b">
+</path>
+</marker>
+</defs>
+<rect width="1600" height="1020" fill="#ffffff">
+</rect>
+<text x="40" y="50" font-size="30" font-weight="700" fill="#1b2430" text-anchor="start">How a scan works</text>
+<text x="40" y="78" font-size="17" font-weight="400" fill="#4a5866" text-anchor="start">One program reads the files, the git history and the pull request text, and answers with a report and an exit code. It uses no network, unless you ask it to comment on a pull request.</text>
+<rect x="40" y="246" width="380" height="480" rx="6" fill="#f5f6f8" stroke="#7d8998" stroke-width="2">
+</rect>
+<text x="56" y="271" font-size="16" font-weight="700" fill="#3b4754" text-anchor="start">1. Read</text>
+<rect x="484" y="246" width="330" height="480" rx="6" fill="#f2f8fd" stroke="#2f6fbd" stroke-width="2">
+</rect>
+<text x="500" y="271" font-size="16" font-weight="700" fill="#1d5aa3" text-anchor="start">2. Match 26 rules</text>
+<rect x="878" y="246" width="330" height="480" rx="6" fill="#f0f8f9" stroke="#2f7d8c" stroke-width="2">
+</rect>
+<text x="894" y="271" font-size="16" font-weight="700" fill="#22636f" text-anchor="start">3. Collect the findings</text>
+<rect x="1272" y="246" width="288" height="480" rx="6" fill="#f7f4fc" stroke="#7d63b8" stroke-width="2">
+</rect>
+<text x="1288" y="271" font-size="16" font-weight="700" fill="#5b419b" text-anchor="start">4. Report</text>
+<text x="1288" y="291" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">one format per run</text>
+<rect x="40" y="788" width="1520" height="168" rx="6" fill="#f5f6f8" stroke="#7d8998" stroke-width="2">
+</rect>
+<text x="56" y="813" font-size="16" font-weight="700" fill="#3b4754" text-anchor="start">5. Exit code</text>
+<text x="56" y="833" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">this is what passes or fails a CI job or a commit</text>
+<path d="M649,206L649,246" fill="none" stroke="#66727f" stroke-width="2.2" stroke-dasharray="3 4" marker-end="url(#m-control)">
+</path>
+<path d="M1043,206L1043,246" fill="none" stroke="#66727f" stroke-width="2.2" stroke-dasharray="3 4" marker-end="url(#m-control)">
+</path>
+<path d="M400,359L504,359" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<path d="M400,459L504,459" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<path d="M400,561L504,561" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<path d="M400,663L504,663" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<path d="M814,486L878,486" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<path d="M1208,486L1272,486" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<path d="M1043,426L1043,466" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<path d="M1043,566L1043,606" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<path d="M1043,726L1043,788" fill="none" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<rect x="484" y="114" width="330" height="92" rx="6" fill="#e8f1fb" stroke="#2f6fbd" stroke-width="2.2">
+</rect>
+<image href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBvbHlnb24gdHJhbnNmb3JtPSJtYXRyaXgoLjI0ODA1IDAgMCAuMjQ4MDUgLjUgNS42Mjg3KSIgcG9pbnRzPSI4Ny43MDIgMTM3LjY3IDAgMCA2My4yNSAwIDExOS4wMiA4OC42NDYgMTc1LjI0IDAgMjM1Ljc5IDAgMTQzLjk4IDEzNy42NyAxNDMuOTggMjI0Ljk1IDg3LjcwMiAyMjQuOTUiLz4KPHBhdGggZD0ibTgyLjQyOCA0OS4xNDloLTI1LjI2NmwtNS4xMzg4IDEyLjQwOGgtMTEuMTg4bDIzLjY1OS01NS43OThoMTEuNDQ0bDIyLjY5OSA1NS43OThoLTExLjk1NmwtNC4yNTI1LTEyLjQwOHptLTQuMTk3LTExLjE0LTcuNzQ1NS0yMC40NzYtOC42NDEyIDIwLjQ3NnoiIGZpbGw9IiNjYjE3MWUiLz4KPHBvbHlnb24gdHJhbnNmb3JtPSJtYXRyaXgoLjI0ODA1IDAgMCAuMjQ4MDUgLjUgNS42Mjg3KSIgcG9pbnRzPSI4Ny43MDEgMjUwLjE4IDg3LjcwMSA0NzAuNjUgMTM1IDQ3MC42NSAxMzUgMzE4LjU3IDE4NC41MSA0MjAuNzkgMjIxLjc0IDQyMC43OSAyNzIuOTQgMzE0Ljk4IDI3Mi45NCA0NzAuNiAzMTguMzIgNDcwLjYgMzE4LjMyIDI1MC4xOCAyNTYuMzYgMjUwLjE4IDIwMS4zOCAzNDkuODggMTQ5LjAyIDI1MC4xOCIvPgo8cG9seWdvbiB0cmFuc2Zvcm09Im1hdHJpeCguMjQ4MDUgMCAwIC4yNDgwNSAuNSA1LjYyODcpIiBwb2ludHM9IjUxMiA0MjIuNzQgNTEyIDQyMi43NCAzOTUuNjQgNDIyLjc0IDM5NS42NCAyNTAuMTIgMzQ3LjQ0IDI1MC4xMiAzNDcuNDQgNDY5LjY1IDUxMiA0NjkuNjUiLz4KPC9zdmc+" x="496" y="141" width="38" height="38">
+</image>
+<text x="546" y="147" font-size="16.5" font-weight="700" fill="#1d5aa3" text-anchor="start">.llmlint.yaml</text>
+<text x="546" y="168" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">rules on or off, severity,</text>
+<text x="546" y="187" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">ignored paths, fail level</text>
+<rect x="878" y="114" width="330" height="92" rx="6" fill="#e8f1fb" stroke="#2f6fbd" stroke-width="2.2">
+</rect>
+<image href="data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBvbHlnb24gdHJhbnNmb3JtPSJtYXRyaXgoLjI0ODA1IDAgMCAuMjQ4MDUgLjUgNS42Mjg3KSIgcG9pbnRzPSI4Ny43MDIgMTM3LjY3IDAgMCA2My4yNSAwIDExOS4wMiA4OC42NDYgMTc1LjI0IDAgMjM1Ljc5IDAgMTQzLjk4IDEzNy42NyAxNDMuOTggMjI0Ljk1IDg3LjcwMiAyMjQuOTUiLz4KPHBhdGggZD0ibTgyLjQyOCA0OS4xNDloLTI1LjI2NmwtNS4xMzg4IDEyLjQwOGgtMTEuMTg4bDIzLjY1OS01NS43OThoMTEuNDQ0bDIyLjY5OSA1NS43OThoLTExLjk1NmwtNC4yNTI1LTEyLjQwOHptLTQuMTk3LTExLjE0LTcuNzQ1NS0yMC40NzYtOC42NDEyIDIwLjQ3NnoiIGZpbGw9IiNjYjE3MWUiLz4KPHBvbHlnb24gdHJhbnNmb3JtPSJtYXRyaXgoLjI0ODA1IDAgMCAuMjQ4MDUgLjUgNS42Mjg3KSIgcG9pbnRzPSI4Ny43MDEgMjUwLjE4IDg3LjcwMSA0NzAuNjUgMTM1IDQ3MC42NSAxMzUgMzE4LjU3IDE4NC41MSA0MjAuNzkgMjIxLjc0IDQyMC43OSAyNzIuOTQgMzE0Ljk4IDI3Mi45NCA0NzAuNiAzMTguMzIgNDcwLjYgMzE4LjMyIDI1MC4xOCAyNTYuMzYgMjUwLjE4IDIwMS4zOCAzNDkuODggMTQ5LjAyIDI1MC4xOCIvPgo8cG9seWdvbiB0cmFuc2Zvcm09Im1hdHJpeCguMjQ4MDUgMCAwIC4yNDgwNSAuNSA1LjYyODcpIiBwb2ludHM9IjUxMiA0MjIuNzQgNTEyIDQyMi43NCAzOTUuNjQgNDIyLjc0IDM5NS42NCAyNTAuMTIgMzQ3LjQ0IDI1MC4xMiAzNDcuNDQgNDY5LjY1IDUxMiA0NjkuNjUiLz4KPC9zdmc+" x="890" y="141" width="38" height="38">
+</image>
+<text x="940" y="147" font-size="16.5" font-weight="700" fill="#1d5aa3" text-anchor="start">.llmlint-baseline.yaml</text>
+<text x="940" y="168" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">findings the team has</text>
+<text x="940" y="187" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">already accepted</text>
+<rect x="60" y="316" width="340" height="186" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<image href="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9HZW5lcmFsLVJlc291cmNlL1Jlc19Eb2N1bWVudHNfNDhfTGlnaHQ8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvR2VuZXJhbC1SZXNvdXJjZS9SZXNfRG9jdW1lbnRzXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNDAuNzA4LDE3LjI5MiBMMzcuODM0LDE0LjQxOCBMMzYuNDIsMTUuODMyIEwzOS4wMDEsMTguNDEzIEwzOS4wMDEsNDQgTDE1LjAwMSw0NCBMMTUuMDAxLDQyIEwxMy4wMDEsNDIgTDEzLjAwMSw0NSBDMTMuMDAxLDQ1LjU1MiAxMy40NDgsNDYgMTQuMDAxLDQ2IEw0MC4wMDEsNDYgQzQwLjU1NCw0NiA0MS4wMDEsNDUuNTUyIDQxLjAwMSw0NSBMNDEuMDAxLDE3Ljk5OSBDNDEuMDAxLDE3LjczNCA0MC44OTUsMTcuNDc5IDQwLjcwOCwxNy4yOTIgTDQwLjcwOCwxNy4yOTIgWiBNMzMsMzggTDMzLDEyLjk5OSBMMjUuMDAxLDEyLjk5OSBDMjQuNDQ4LDEyLjk5OSAyNC4wMDEsMTIuNTUxIDI0LjAwMSwxMS45OTkgTDI0LjAwMSw0IEw5LDQgTDksMzggTDMzLDM4IFogTTI2LjAwMSwxMC45OTkgTDMxLjU4NiwxMC45OTkgTDI2LjAwMSw1LjQxNCBMMjYuMDAxLDEwLjk5OSBaIE0zNCw0MCBMOCw0MCBDNy40NDcsNDAgNywzOS41NTIgNywzOSBMNywzIEM3LDIuNDQ4IDcuNDQ3LDIgOCwyIEwyNS4wMDEsMiBDMjUuMjY3LDIgMjUuNTIsMi4xMDUgMjUuNzA4LDIuMjkzIEwzNC43MDcsMTEuMjkyIEMzNC44OTUsMTEuNDggMzUsMTEuNzM0IDM1LDExLjk5OSBMMzUsMzkgQzM1LDM5LjU1MiAzNC41NTMsNDAgMzQsNDAgTDM0LDQwIFogTTEzLjAwMSwxOCBMMjMsMTggTDIzLDE2IEwxMy4wMDEsMTYgTDEzLjAwMSwxOCBaIE0xMy4wMDEsMzAgTDIzLDMwIEwyMywyOCBMMTMuMDAxLDI4IEwxMy4wMDEsMzAgWiBNMTMuMDAxLDIzLjk5OSBMMjcsMjMuOTk5IEwyNywyMS45OTkgTDEzLjAwMSwyMS45OTkgTDEzLjAwMSwyMy45OTkgWiIgaWQ9IkZpbGwtMSIgZmlsbD0iIzIzMkYzRCI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" x="72" y="390" width="38" height="38">
+</image>
+<text x="122" y="367.5" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">Files</text>
+<text x="122" y="388.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">all files that git tracks, even</text>
+<text x="122" y="407.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">if .gitignore lists them, and</text>
+<text x="122" y="426.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">new files that it does not list.</text>
+<text x="122" y="445.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">The commit hook reads only</text>
+<text x="122" y="464.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">the staged files</text>
+<rect x="60" y="518" width="340" height="86" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48cGF0aCBmaWxsPSIjRjM0RjI5IiBkPSJNMTI0LjczNyA1OC4zNzhMNjkuNjIxIDMuMjY0Yy0zLjE3Mi0zLjE3NC04LjMyLTMuMTc0LTExLjQ5NyAwTDQ2LjY4IDE0LjcxbDE0LjUxOCAxNC41MThjMy4zNzUtMS4xMzkgNy4yNDMtLjM3NSA5LjkzMiAyLjMxNCAyLjcwMyAyLjcwNiAzLjQ2MSA2LjYwNyAyLjI5NCA5Ljk5M2wxMy45OTIgMTMuOTkzYzMuMzg1LTEuMTY3IDcuMjkyLS40MTMgOS45OTQgMi4yOTUgMy43OCAzLjc3NyAzLjc4IDkuOSAwIDEzLjY3OWE5LjY3MyA5LjY3MyAwIDAxLTEzLjY4MyAwIDkuNjc3IDkuNjc3IDAgMDEtMi4xMDUtMTAuNTIxTDY4LjU3NCA0Ny45MzNsLS4wMDIgMzQuMzQxYTkuNzA4IDkuNzA4IDAgMDEyLjU1OSAxLjgyOGMzLjc3OCAzLjc3NyAzLjc3OCA5Ljg5OCAwIDEzLjY4My0zLjc3OSAzLjc3Ny05LjkwNCAzLjc3Ny0xMy42NzkgMC0zLjc3OC0zLjc4NC0zLjc3OC05LjkwNSAwLTEzLjY4M2E5LjY1IDkuNjUgMCAwMTMuMTY3LTIuMTFWNDcuMzMzYTkuNTgxIDkuNTgxIDAgMDEtMy4xNjctMi4xMTFjLTIuODYyLTIuODYtMy41NTEtNy4wNi0yLjA4My0xMC41NzZMNDEuMDU2IDIwLjMzMyAzLjI2NCA1OC4xMjNhOC4xMzMgOC4xMzMgMCAwMDAgMTEuNWw1NS4xMTcgNTUuMTE0YzMuMTc0IDMuMTc0IDguMzIgMy4xNzQgMTEuNDk5IDBsNTQuODU4LTU0Ljg1OGE4LjEzNSA4LjEzNSAwIDAwLS4wMDEtMTEuNTAxeiIvPjwvc3ZnPg==" x="72" y="542" width="38" height="38">
+</image>
+<text x="122" y="548" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">Git history</text>
+<text x="122" y="569" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">the newest 1,000 commits,</text>
+<text x="122" y="588" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">or all of them</text>
+<rect x="60" y="620" width="340" height="86" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<image href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMTgxNzE3IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+R2l0SHViPC90aXRsZT48cGF0aCBkPSJNMTIgLjI5N2MtNi42MyAwLTEyIDUuMzczLTEyIDEyIDAgNS4zMDMgMy40MzggOS44IDguMjA1IDExLjM4NS42LjExMy44Mi0uMjU4LjgyLS41NzcgMC0uMjg1LS4wMS0xLjA0LS4wMTUtMi4wNC0zLjMzOC43MjQtNC4wNDItMS42MS00LjA0Mi0xLjYxQzQuNDIyIDE4LjA3IDMuNjMzIDE3LjcgMy42MzMgMTcuN2MtMS4wODctLjc0NC4wODQtLjcyOS4wODQtLjcyOSAxLjIwNS4wODQgMS44MzggMS4yMzYgMS44MzggMS4yMzYgMS4wNyAxLjgzNSAyLjgwOSAxLjMwNSAzLjQ5NS45OTguMTA4LS43NzYuNDE3LTEuMzA1Ljc2LTEuNjA1LTIuNjY1LS4zLTUuNDY2LTEuMzMyLTUuNDY2LTUuOTMgMC0xLjMxLjQ2NS0yLjM4IDEuMjM1LTMuMjItLjEzNS0uMzAzLS41NC0xLjUyMy4xMDUtMy4xNzYgMCAwIDEuMDA1LS4zMjIgMy4zIDEuMjMuOTYtLjI2NyAxLjk4LS4zOTkgMy0uNDA1IDEuMDIuMDA2IDIuMDQuMTM4IDMgLjQwNSAyLjI4LTEuNTUyIDMuMjg1LTEuMjMgMy4yODUtMS4yMy42NDUgMS42NTMuMjQgMi44NzMuMTIgMy4xNzYuNzY1Ljg0IDEuMjMgMS45MSAxLjIzIDMuMjIgMCA0LjYxLTIuODA1IDUuNjI1LTUuNDc1IDUuOTIuNDIuMzYuODEgMS4wOTYuODEgMi4yMiAwIDEuNjA2LS4wMTUgMi44OTYtLjAxNSAzLjI4NiAwIC4zMTUuMjEuNjkuODI1LjU3QzIwLjU2NSAyMi4wOTIgMjQgMTcuNTkyIDI0IDEyLjI5N2MwLTYuNjI3LTUuMzczLTEyLTEyLTEyIi8+PC9zdmc+" x="72" y="644" width="38" height="38">
+</image>
+<text x="122" y="650" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">Pull request text</text>
+<text x="122" y="671" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">title and description,</text>
+<text x="122" y="690" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">in GitHub Actions only</text>
+<rect x="504" y="316" width="290" height="86" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<text x="519" y="355.5" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">Path rules: 13</text>
+<text x="519" y="376.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">names of files and folders</text>
+<rect x="504" y="416" width="290" height="86" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<text x="519" y="455.5" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">Text rules: 3</text>
+<text x="519" y="476.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">lines in text files up to 2 MB</text>
+<rect x="504" y="518" width="290" height="188" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<text x="519" y="580" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">Commit rules: 10</text>
+<text x="519" y="601" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">trailers and footers,</text>
+<text x="519" y="620" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">chat and session links,</text>
+<text x="519" y="639" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">author and committer,</text>
+<text x="519" y="658" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">branch names in merges</text>
+<rect x="898" y="316" width="290" height="110" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<text x="913" y="358" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">Finding</text>
+<text x="913" y="379" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">what, where, why it matters</text>
+<text x="913" y="398" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">and how to fix it</text>
+<rect x="898" y="466" width="290" height="100" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<text x="913" y="503" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">In the baseline?</text>
+<text x="913" y="524" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">yes: shown, but not counted</text>
+<text x="913" y="543" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">no: counted</text>
+<rect x="898" y="606" width="290" height="100" rx="6" fill="#f7f8fa" stroke="#b5bec8" stroke-width="1.6">
+</rect>
+<text x="913" y="643" font-size="16.5" font-weight="700" fill="#3b4754" text-anchor="start">Only with --fix</text>
+<text x="913" y="664" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">make the safe repairs,</text>
+<text x="913" y="683" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">then scan again</text>
+<rect x="1292" y="316" width="248" height="86" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<text x="1307" y="355.5" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">human</text>
+<text x="1307" y="376.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">text for a terminal</text>
+<rect x="1292" y="416" width="248" height="86" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<image href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMjA4OEZGIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+R2l0SHViIEFjdGlvbnM8L3RpdGxlPjxwYXRoIGQ9Ik0xMC45ODQgMTMuODM2YS41LjUgMCAwIDEtLjM1My0uMTQ2bC0uNzQ1LS43NDNhLjUuNSAwIDEgMSAuNzA2LS43MDhsLjM5Mi4zOTEgMS4xODEtMS4xOGEuNS41IDAgMCAxIC43MDguNzA3bC0xLjUzNSAxLjUzM2EuNTA0LjUwNCAwIDAgMS0uMzU0LjE0NnptOS4zNTMtLjE0N2wxLjUzNC0xLjUzMmEuNS41IDAgMCAwLS43MDctLjcwN2wtMS4xODEgMS4xOC0uMzkyLS4zOTFhLjUuNSAwIDEgMC0uNzA2LjcwOGwuNzQ2Ljc0M2EuNDk3LjQ5NyAwIDAgMCAuNzA2LS4wMDF6TTQuNTI3IDcuNDUybDIuNTU3LTEuNTg1QTEgMSAwIDAgMCA3LjA5IDQuMTdMNC41MzMgMi41NkExIDEgMCAwIDAgMyAzLjQwNnYzLjE5NmExLjAwMSAxLjAwMSAwIDAgMCAxLjUyNy44NXptMi4wMy0yLjQzNkw0IDYuNjAyVjMuNDA2bDIuNTU3IDEuNjF6TTI0IDEyLjVjMCAxLjkzLTEuNTcgMy41LTMuNSAzLjVhMy41MDMgMy41MDMgMCAwIDEtMy40Ni0zaC0yLjA4YTMuNTAzIDMuNTAzIDAgMCAxLTMuNDYgMyAzLjUwMiAzLjUwMiAwIDAgMS0zLjQ2LTNoLS41NThjLS45NzIgMC0xLjg1LS4zOTktMi40ODItMS4wNDJWMTdjMCAxLjY1NCAxLjM0NiAzIDMgM2guMDRjLjI0NC0xLjY5MyAxLjctMyAzLjQ2LTMgMS45MyAwIDMuNSAxLjU3IDMuNSAzLjVTMTMuNDMgMjQgMTEuNSAyNGEzLjUwMiAzLjUwMiAwIDAgMS0zLjQ2LTNIOGMtMi4yMDYgMC00LTEuNzk0LTQtNFY5Ljg5OUE1LjAwOCA1LjAwOCAwIDAgMSAwIDVjMC0yLjc1NyAyLjI0My01IDUtNXM1IDIuMjQzIDUgNWE1LjAwNSA1LjAwNSAwIDAgMS00Ljk1MiA0Ljk5OEEyLjQ4MiAyLjQ4MiAwIDAgMCA3LjQ4MiAxMmguNTU4Yy4yNDQtMS42OTMgMS43LTMgMy40Ni0zYTMuNTAyIDMuNTAyIDAgMCAxIDMuNDYgM2gyLjA4YTMuNTAzIDMuNTAzIDAgMCAxIDMuNDYtM2MxLjkzIDAgMy41IDEuNTcgMy41IDMuNXptLTE1IDhjMCAxLjM3OCAxLjEyMiAyLjUgMi41IDIuNXMyLjUtMS4xMjIgMi41LTIuNS0xLjEyMi0yLjUtMi41LTIuNVM5IDE5LjEyMiA5IDIwLjV6TTUgOWMyLjIwNiAwIDQtMS43OTQgNC00UzcuMjA2IDEgNSAxIDEgMi43OTQgMSA1czEuNzk0IDQgNCA0em05IDMuNWMwLTEuMzc4LTEuMTIyLTIuNS0yLjUtMi41UzkgMTEuMTIyIDkgMTIuNXMxLjEyMiAyLjUgMi41IDIuNSAyLjUtMS4xMjIgMi41LTIuNXptOSAwYzAtMS4zNzgtMS4xMjItMi41LTIuNS0yLjVTMTggMTEuMTIyIDE4IDEyLjVzMS4xMjIgMi41IDIuNSAyLjUgMi41LTEuMTIyIDIuNS0yLjV6bS0xMyA4YS41LjUgMCAxIDAgMSAwIC41LjUgMCAwIDAtMSAwem0yIDBhLjUuNSAwIDEgMCAxIDAgLjUuNSAwIDAgMC0xIDB6bTEyIDBjMCAxLjkzLTEuNTcgMy41LTMuNSAzLjVhMy41MDMgMy41MDMgMCAwIDEtMy40Ni0zLjAwMmMtLjAwNy4wMDEtLjAxMy4wMDUtLjAyMS4wMDVsLS41MDYuMDE3aC0uMDE3YS41LjUgMCAwIDEtLjAxNi0uOTk5bC41MDYtLjAxN2MuMDE4LS4wMDIuMDM1LjAwNi4wNTIuMDA3QTMuNTAzIDMuNTAzIDAgMCAxIDIwLjUgMTdjMS45MyAwIDMuNSAxLjU3IDMuNSAzLjV6bS0xIDBjMC0xLjM3OC0xLjEyMi0yLjUtMi41LTIuNVMxOCAxOS4xMjIgMTggMjAuNXMxLjEyMiAyLjUgMi41IDIuNSAyLjUtMS4xMjIgMi41LTIuNXoiLz48L3N2Zz4=" x="1304" y="440" width="38" height="38">
+</image>
+<text x="1354" y="446" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">github</text>
+<text x="1354" y="467" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">annotations and</text>
+<text x="1354" y="486" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">a job summary</text>
+<rect x="1292" y="518" width="248" height="86" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<text x="1307" y="557.5" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">sarif</text>
+<text x="1307" y="578.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">for code scanning</text>
+<rect x="1292" y="620" width="248" height="86" rx="6" fill="#ffffff" stroke="#8a97a5" stroke-width="1.6">
+</rect>
+<text x="1307" y="659.5" font-size="16.5" font-weight="700" fill="#1b2430" text-anchor="start">json</text>
+<text x="1307" y="680.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">for other programs</text>
+<rect x="60" y="852" width="358" height="84" rx="6" fill="#e2f2e0" stroke="#2c7a2c" stroke-width="2.2">
+</rect>
+<text x="75" y="890.5" font-size="16.5" font-weight="700" fill="#22641f" text-anchor="start">0: pass</text>
+<text x="75" y="911.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">nothing at or above the fail level</text>
+<rect x="434" y="852" width="358" height="84" rx="6" fill="#fdeceb" stroke="#b3261b" stroke-width="2.2">
+</rect>
+<text x="449" y="890.5" font-size="16.5" font-weight="700" fill="#a01f15" text-anchor="start">1: findings</text>
+<text x="449" y="911.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">at least one at or above the fail level</text>
+<rect x="808" y="852" width="358" height="84" rx="6" fill="#fff9e0" stroke="#a37a00" stroke-width="2.2">
+</rect>
+<text x="823" y="890.5" font-size="16.5" font-weight="700" fill="#7a5b00" text-anchor="start">2: the scan did not work</text>
+<text x="823" y="911.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">a wrong setting, or it was stopped</text>
+<rect x="1182" y="852" width="358" height="84" rx="6" fill="#fff9e0" stroke="#a37a00" stroke-width="2.2">
+</rect>
+<text x="1197" y="890.5" font-size="16.5" font-weight="700" fill="#7a5b00" text-anchor="start">3: old baseline entries</text>
+<text x="1197" y="911.5" font-size="14.5" font-weight="400" fill="#4a5866" text-anchor="start">only if you ask for this check</text>
+<path d="M40 990H86" stroke="#33475b" stroke-width="2.2" marker-end="url(#m-request)">
+</path>
+<text x="98" y="995" font-size="14.5" font-weight="400" fill="#1b2430" text-anchor="start">What a scan does, in order</text>
+<path d="M329.6 990H375.6" stroke="#66727f" stroke-width="2.2" stroke-dasharray="3 4" marker-end="url(#m-control)">
+</path>
+<text x="387.6" y="995" font-size="14.5" font-weight="400" fill="#1b2430" text-anchor="start">Settings in your repository</text>
+</svg>

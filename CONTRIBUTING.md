@@ -106,7 +106,8 @@ the right binary through `optionalDependencies`.
 
 The release commit also sets the CLI version in `.github/workflows/scan.yml`.
 Other repositories pin that file by commit, so a stale version there ships the
-previous scanner to them.
+previous scanner to them. After the release, update the version in the examples
+in `README.md` and `docs/ci.md`.
 
 ### README demo
 
