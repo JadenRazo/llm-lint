@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-29
+
+### Changed
+
+- Scans of repositories with many pack files are faster. With 500 of them, a scan
+  at the default depth takes about a third of the time on four cores and about
+  half on one. It needs up to 12 MB more memory. A repository with one pack, such
+  as a fresh clone, is scanned as fast as before.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

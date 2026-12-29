@@ -18,4 +18,4 @@ jobs:
           fetch-depth: 0 # commit-trailer rules need full history
           persist-credentials: false
       # The gate severity comes from the caller's .llmlint.yaml (fail_on).
-      - run: npx -y @jadenrazo/llm-lint@0.6.0 scan
+      - run: npx -y @jadenrazo/llm-lint@0.6.1 scan
