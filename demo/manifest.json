@@ -2,27 +2,27 @@
   "schema": 1,
   "variant": "release",
   "source": {
-    "tag": "v0.6.0",
-    "version": "0.6.0",
-    "commit": "4db63c23fb2d883380f15416fe493c5abaffad0f",
+    "tag": "v0.6.1",
+    "version": "0.6.1",
+    "commit": "ddc5ea5ab68efab512a9d6677c9b2f40a80a67b1",
     "archive": "llm-lint_Linux_x86_64.tar.gz",
-    "archive_sha256": "2d641638539fb5570f35186c6e296dca3486741a6d7b9f42be1247a0dcd204f3",
-    "binary_sha256": "dd11a88f12ede9ff942d84c81b497b3bcec6bf0741a013402eb87cb79e2c34c8",
+    "archive_sha256": "3f291cecc54b0631c6bebf938477524d53b954d5e045c1f88f4d60d79c6f1f0c",
+    "binary_sha256": "5f62cab907e84e390eed1be7617193cc14073ea837098b023088b3817eebd5f1",
     "signature": "verified"
   },
   "fixture_version": "1",
   "renderer_version": "1",
   "media": {
     "demo.gif": {
-      "sha256": "aea1d1bba0beb1389501f34fbd3d53af8ae702409041bb084e83426cbc815b33",
-      "bytes": 473958,
+      "sha256": "f63560793e43cb16a1aa234e7e43e2454de0a52f7c8fdaae715b1c84a311c132",
+      "bytes": 473921,
       "frames": 15,
       "duration_ms": 14240,
       "loop": 0
     },
     "demo.mp4": {
-      "sha256": "b38e82f48db50de6ecf291ac7fa455841222022baf808523af7acfa62f34f7f8",
-      "bytes": 230732
+      "sha256": "ddd157407b794c78fa7f68976032bd9468f7d765c93eb9441f7531a351f49ae0",
+      "bytes": 230597
     }
   }
 }
